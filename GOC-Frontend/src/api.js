@@ -2,7 +2,7 @@ import axios from "axios";
 import { logout } from "./shared/utils/auth";
 
 const apiClient = axios.create({
-  baseURL: "https://5b39-103-172-167-172.ngrok-free.app/api",
+  baseURL: "https://8948-103-172-167-172.ngrok-free.app/api",
   timeout: 1000,
 });
 
