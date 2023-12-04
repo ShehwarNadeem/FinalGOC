@@ -14,7 +14,7 @@ let socket = null;
 export const connectWithSocketServer = (userDetails) => {
   const jwtToken = userDetails.token;
 
-  socket = io("http://localhost:5002", {
+  socket = io("https://5b39-103-172-167-172.ngrok-free.app", {
     auth: {
       token: jwtToken,
     },
