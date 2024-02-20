@@ -1,74 +1,88 @@
+# Fullstack Discord Clone: Next.js 13, React, Socket.io, Prisma, Tailwind, MySQL | Full Course 2023
 
-# ConvoSphere
+![Copy of Copy of Copy of Fullstack Twitter Clone (5)](https://github.com/AntonioErdeljac/next13-discord-clone/assets/23248726/14e25e4f-eb83-44dd-8b97-4f2666b89386)
 
-ConvoSphere is a real-time discord clone built using MERN stack, WebRTC, and Socket.IO. 
+This is a repository for Fullstack Discord Clone: Next.js 13, React, Socket.io, Prisma, Tailwind, MySQL | Full Course 2023
 
+[VIDEO TUTORIAL](https://www.youtube.com/watch?v=ZbX4Ok9YX94)
 
-## Features
+Features:
 
-
-- Authentication using JWT
-- Create separate voice rooms and chat in real-time with other users
-- Video calling , voice calling , screensharing using WebRTC
-- Audio only mode
-- Friend Adding Functionality
-- Easy to use UI
-
-## Tech Stack
-
-- MongoDB
-- Express
-- React
-- Node.js
-- WebRTC
-- Socket.IO
-
-## Getting Started
+- Real-time messaging using Socket.io
+- Send attachments as messages using UploadThing
+- Delete & Edit messages in real time for all users
+- Create Text, Audio and Video call Channels
+- 1:1 conversation between members
+- 1:1 video calls between members
+- Member management (Kick, Role change Guest / Moderator)
+- Unique invite link generation & full working invite system
+- Infinite loading for messages in batches of 10 (tanstack/query)
+- Server creation and customization
+- Beautiful UI using TailwindCSS and ShadcnUI
+- Full responsivity and mobile UI
+- Light / Dark mode
+- Websocket fallback: Polling with alerts
+- ORM using Prisma
+- MySQL database using Planetscale
+- Authentication with Clerk
 
 ### Prerequisites
 
-- Node.js
+**Node version 18.x.x**
+
+### Cloning the repository
+
+```shell
+git clone https://github.com/GersonRocha9/discord-clone.git
+```
+
+### Install packages
+
+```shell
+npm i
+```
+
+### Setup .env file
+
+```js
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=
 
 
-### Installation
+DATABASE_URL=
 
-1. Install NPM packages
-    ```
-    npm install
-    ```
-2. Add the following environment variables in .env file
+UPLOADTHING_SECRET=
+UPLOADTHING_APP_ID=
 
-    ```
-    MONGO_URI= your mongo uri here 
-    TOKEN_KEY= your token key here
-    ```
-3. Start the server side
-    ```
-    cd discord-backend
-    npm start
-    ```
-4. Start the client side
-    ```
-    cd discord-frontend
-    npm start
-    ```
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+NEXT_PUBLIC_LIVEKIT_URL=
+```
 
-## Screenshots
+### Setup Prisma
 
-- Registration Page
+Add MySQL Database (I used PlanetScale)
 
-![Create Account](https://user-images.githubusercontent.com/126965816/233789208-127b5968-6f24-4438-a450-47f29338e2c8.png)
+```shell
+npx prisma generate
+npx prisma db push
 
-- Friend adding functionality
+```
 
-![add friend](https://user-images.githubusercontent.com/126965816/233789287-029339b3-4e2d-4fa6-bfd7-36febc8cc384.png)
+### Start the app
 
-- Chat functionality
+```shell
+npm run dev
+```
 
-![homepage frnd request](https://user-images.githubusercontent.com/126965816/233789316-7bc4d50d-ec38-4da1-96f2-0629365f7bbf.png)
+## Available commands
 
-- Video room creation and screenshare functionality
+Running commands with npm `npm run [command]`
 
-![video room creation](https://user-images.githubusercontent.com/126965816/233789377-d03fbb26-a158-429f-9891-846097e87c37.png)
-
-![screenshare functionality](https://user-images.githubusercontent.com/126965816/233789398-37de7dfb-eca5-4f6d-ada0-e12aa95ba86b.png)
+| command | description                              |
+| :------ | :--------------------------------------- |
+| `dev`   | Starts a development instance of the app |
