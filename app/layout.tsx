@@ -11,8 +11,8 @@ import { ReactNode } from 'react'
 const openSans = Open_Sans({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Team Chat App',
-  description: 'Team Chat App',
+  title: 'GameOChat',
+  description: 'GCApp',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
