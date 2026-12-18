@@ -1,4 +1,0 @@
-/* Clerk v4 places the same badge beside the card or below it on mobile. */
-.login div:has(> a[aria-label='Clerk logo']) {
-  display: none !important;
-}

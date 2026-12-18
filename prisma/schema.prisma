@@ -89,6 +89,7 @@ model Friendship {
 }
 
 model Message {
+  clientId     String?
   reactions    Reaction[]
   id           Int         @id @default(autoincrement())
   authorId     String
@@ -102,6 +103,7 @@ model Message {
   createdAt    DateTime    @default(now())
 
   @@index([friendshipId, id])
+  @@unique([authorId, clientId])
   @@index([communityId, id])
 }
 

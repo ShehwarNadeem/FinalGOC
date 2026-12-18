@@ -4,6 +4,9 @@ import './globals.css'
 import './fuzion.css'
 import './appearance.css'
 import './lobby.css'
+import './platform.css'
+import { authStyle } from '@/lib/auth-style'
+import { InstallProvider } from '@/components/install'
 import { AppearanceProvider } from '@/components/appearance'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { cn } from '@/lib/utils'
@@ -16,6 +19,10 @@ const display = Space_Grotesk({ subsets: ['latin'], variable: '--display' })
 
 export const metadata: Metadata = {
   title: 'FuZion',
+  applicationName: 'FuZion',
+  themeColor: '#101222',
+  appleWebApp: { capable: true, title: 'FuZion', statusBarStyle: 'default' },
+  other: { 'mobile-web-app-capable': 'yes' },
   manifest: '/site.webmanifest',
   icons: { icon: { url: '/fuzion.svg', type: 'image/svg+xml', sizes: 'any' } },
   description:
@@ -24,7 +31,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider appearance={authStyle}>
       <html lang="en" suppressHydrationWarning>
         <body
           className={cn(
@@ -39,7 +46,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             enableSystem
             storageKey="fuzion-theme"
           >
-            <AppearanceProvider>{children}</AppearanceProvider>
+            <InstallProvider>
+              <AppearanceProvider>{children}</AppearanceProvider>
+            </InstallProvider>
           </ThemeProvider>
         </body>
       </html>

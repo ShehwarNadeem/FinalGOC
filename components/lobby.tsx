@@ -151,7 +151,7 @@ export function Lobby({
           <i>
             <Copy />
           </i>
-          <span>Copy my ID</span>
+          <span>{me.username ? 'Copy username' : 'Copy my ID'}</span>
           <ArrowUpRight />
         </button>
       </div>
@@ -195,7 +195,7 @@ export function Lobby({
               <p>
                 {groups
                   ? 'Join a group with a code from a friend.'
-                  : 'Add a friend by email or share your FuZion ID.'}
+                  : 'Add friends by username, like @nova.'}
               </p>
             </div>
             <button onClick={groups ? join : add}>

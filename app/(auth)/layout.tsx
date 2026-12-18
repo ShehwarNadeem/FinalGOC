@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import { SettingsButton } from '@/components/appearance'
+import { InstallButton } from '@/components/install'
 
 const AuthLayout = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -10,7 +11,8 @@ const AuthLayout = ({ children }: { children: React.ReactNode }) => {
           <Image src="/fuzion.svg" width={45} height={45} alt="" priority />
           FuZion
         </div>
-        <div className="fz">
+        <div className="fz tools accessTools">
+          <InstallButton />
           <SettingsButton />
         </div>
       </header>

@@ -1,5 +1,5 @@
 'use client'
-import { UserButton } from '@clerk/nextjs'
+import { useUser } from '@clerk/nextjs'
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -41,7 +41,8 @@ import {
 } from './lobby'
 import { target, Reactions, MessageSearch } from './conversation'
 import { Spark } from './spark'
-import { SettingsButton } from './appearance'
+import { AccountButton, SettingsButton } from './appearance'
+import { InstallButton } from './install'
 import { sound, stopSound } from '@/lib/sound'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
@@ -64,6 +65,8 @@ const empty: Snapshot = {
   ring: null,
 }
 export function Hub({ me }: { me: Person }) {
+  const { user } = useUser()
+  const handle = user?.username ? '@' + user.username : me.id
   const [data, setData] = useState(empty),
     [thread, select] = useState<Thread | null>(null),
     [groups, tab] = useState(false),
@@ -187,13 +190,38 @@ export function Hub({ me }: { me: Person }) {
   useEffect(() => {
     let live = true,
       timer: ReturnType<typeof setTimeout>
+    let generation = 0,
+      nextSync = 0
     async function tick() {
-      await sync()
-      if (live)
-        timer = setTimeout(tick, document.hidden ? 10000 : thread ? 1900 : 3500)
+      const cycle = ++generation
+      if (!thread || document.hidden || Date.now() >= nextSync) {
+        await sync()
+        nextSync = Date.now() + 3000
+      } else {
+        const version = seq.current
+        try {
+          const rows = await api<ChatMessage[]>('updates', {
+            ...target(thread),
+            after: cursor.current ?? 0,
+          })
+          if (live && version === seq.current && rows.length) {
+            cursor.current = rows.at(-1)?.id
+            firstId.current ??= rows[0].id
+            setData((old) => ({ ...old, messages: rows }))
+          }
+        } catch {
+          nextSync = 0
+        }
+      }
+      if (live && generation === cycle)
+        timer = setTimeout(tick, document.hidden ? 10000 : thread ? 500 : 3500)
     }
     function refresh() {
-      if (!document.hidden) void sync()
+      if (!document.hidden) {
+        clearTimeout(timer)
+        nextSync = 0
+        void tick()
+      }
     }
     void tick()
     document.addEventListener('visibilitychange', refresh)
@@ -355,6 +383,7 @@ export function Hub({ me }: { me: Person }) {
             <span>Jump to</span>
             <kbd>Ctrl K</kbd>
           </button>
+          <InstallButton compact />
           <SettingsButton />
           <button
             className="inbox"
@@ -365,7 +394,9 @@ export function Hub({ me }: { me: Person }) {
             <Inbox />
             {count > 0 && <b>{count}</b>}
           </button>
-          <UserButton afterSignOutUrl="/" />
+          <AccountButton>
+            <Avatar p={{ ...me, imageUrl: user?.imageUrl || me.imageUrl }} />
+          </AccountButton>
         </div>
       </header>
       <div className="work">
@@ -444,9 +475,13 @@ export function Hub({ me }: { me: Person }) {
               {groups ? <Plus /> : <UserPlus />}
               {groups ? 'Create community' : 'Add friend'}
             </button>
-            <button onClick={() => (groups ? show('join') : copy(me.id))}>
+            <button onClick={() => (groups ? show('join') : copy(handle))}>
               {groups ? <Orbit /> : <Copy />}
-              {groups ? 'Join community' : 'Copy my FuZion ID'}
+              {groups
+                ? 'Join community'
+                : user?.username
+                  ? 'Copy my username'
+                  : 'Copy my ID'}
             </button>
           </div>
         </aside>
@@ -472,13 +507,13 @@ export function Hub({ me }: { me: Person }) {
           ) : (
             <Lobby
               data={data}
-              me={me}
+              me={{ ...me, username: user?.username }}
               groups={groups}
               pick={pick}
               add={add}
               join={() => show('join')}
               requests={() => show('requests')}
-              copy={() => copy(me.id)}
+              copy={() => copy(handle)}
               edit={() => display('activity')}
               pinIds={pins}
             />
@@ -571,7 +606,7 @@ export function Hub({ me }: { me: Person }) {
                 >
                   <label>
                     {panel === 'request'
-                      ? 'Friend’s email or FuZion ID'
+                      ? 'Friend’s username'
                       : panel === 'join'
                         ? 'Invite code'
                         : 'Community name'}
@@ -579,6 +614,9 @@ export function Hub({ me }: { me: Person }) {
                       autoFocus
                       required
                       name="text"
+                      placeholder={panel === 'request' ? '@nova' : undefined}
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       maxLength={panel === 'create' ? 48 : 254}
                     />
                   </label>
@@ -681,8 +719,32 @@ function Chat({
         return ''
       }
     }),
-    [picker, toggle] = useState(false),
-    [busy, wait] = useState(false)
+    [picker, toggle] = useState(false)
+  type Outgoing = {
+    clientId: string
+    text: string
+    sticker: boolean
+    failed?: boolean
+  }
+  const [pending, queue] = useState<Outgoing[]>([])
+  const merge = useCallback(
+    (rows: ChatMessage[]) => {
+      setLog((old) =>
+        Array.from(
+          new Map([...old, ...rows].map((m) => [m.id, m])).values(),
+        ).sort((a, b) => a.id - b.id),
+      )
+      queue((old) =>
+        old.filter(
+          (item) =>
+            !rows.some(
+              (m) => m.author.id === me.id && m.clientId === item.clientId,
+            ),
+        ),
+      )
+    },
+    [me.id],
+  )
   const [log, setLog] = useState<ChatMessage[]>([]),
     [more, setMore] = useState(true)
   function type(value: string) {
@@ -698,17 +760,13 @@ function Chat({
   const area = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   useEffect(() => {
-    if (messages.length)
-      setLog((old) => [
-        ...old.filter((m) => m.id < messages[0].id),
-        ...messages,
-      ])
-  }, [messages])
+    if (messages.length) merge(messages)
+  }, [messages, merge])
   const last = log.at(-1)?.id
   useEffect(() => {
     if (pinned.current && area.current)
       area.current.scrollTop = area.current.scrollHeight
-  }, [last])
+  }, [last, pending.length])
   async function older() {
     try {
       const rows = await api<ChatMessage[]>('history', {
@@ -728,20 +786,35 @@ function Chat({
       notify('History unavailable.')
     }
   }
-  async function send(text: string, sticker = false) {
-    if (!text.trim() || busy) return
-    wait(true)
+  function send(text: string, sticker = false) {
+    if (!text.trim()) return
+    const item = { text: text.trim(), sticker, clientId: crypto.randomUUID() }
+    if (!sticker) type('')
+    toggle(false)
+    pinned.current = true
+    queue((old) => [...old, item])
+    void deliver(item)
+  }
+  async function deliver(item: Outgoing) {
+    const { text, sticker, clientId } = item
+    if (item.failed)
+      queue((old) =>
+        old.map((m) => (m === item ? { ...item, failed: false } : m)),
+      )
     try {
-      await api('send', { ...target(thread), text, sticker })
+      const row = await api<Omit<ChatMessage, 'author'>>('send', {
+        ...target(thread),
+        clientId,
+        text,
+        sticker,
+      })
+      merge([{ ...row, author: me }])
       sound(sticker ? 'sticker' : 'send')
-      if (!sticker) type('')
-      toggle(false)
-      pinned.current = true
-      await sync()
     } catch (e) {
+      queue((old) =>
+        old.map((m) => (m.clientId === clientId ? { ...m, failed: true } : m)),
+      )
       notify((e as Error).message)
-    } finally {
-      wait(false)
     }
   }
   return (
@@ -807,7 +880,7 @@ function Chat({
         {more && log.length >= 50 && (
           <button onClick={older}>Earlier messages</button>
         )}
-        {!log.length && (
+        {!log.length && !pending.length && (
           <div className="empty">
             <Spark />
             <h2>
@@ -843,6 +916,20 @@ function Chat({
             />
           </article>
         ))}
+        {pending.map((m) => (
+          <article key={m.clientId} className="mine sending">
+            <small role="status">
+              {m.failed ? (
+                <button onClick={() => void deliver(m)}>
+                  Not sent · Retry
+                </button>
+              ) : (
+                'Sending…'
+              )}
+            </small>
+            {m.sticker ? <Spark mood={m.text} /> : <p>{m.text}</p>}
+          </article>
+        ))}
       </div>
       {searching && (
         <MessageSearch thread={thread} close={() => setSearching(false)} />
@@ -851,12 +938,7 @@ function Chat({
         <div className="stickers">
           <strong>FuZion · Spark</strong>
           {stickers.map((s) => (
-            <button
-              disabled={busy}
-              key={s}
-              title={s}
-              onClick={() => send(s, true)}
-            >
+            <button key={s} title={s} onClick={() => send(s, true)}>
               <Spark mood={s} />
             </button>
           ))}
@@ -884,15 +966,11 @@ function Chat({
           placeholder={'Message ' + thread.name}
           aria-label="Message"
           maxLength={2000}
-          readOnly={busy}
+
           value={draft}
           onChange={(e) => type(e.target.value)}
         />
-        <button
-          disabled={!draft.trim() || busy}
-          className="primary"
-          aria-label="Send"
-        >
+        <button disabled={!draft.trim()} className="primary" aria-label="Send">
           <Send />
         </button>
       </form>

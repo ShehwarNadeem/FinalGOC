@@ -11,6 +11,11 @@ export const authStyle = {
     borderRadius: '0.8rem',
   },
   elements: {
+    navbar: 'fzAccountNav',
+    navbarButton: 'fzAccountTab',
+    pageScrollBox: 'fzAccountPage',
+    headerTitle: 'fzAccountHeading',
+    profileSectionPrimaryButton: 'fzAccountLink',
     card: 'gatewayCard',
     socialButtonsIconButton: 'gatewaySocial',
     socialButtonsBlockButton: 'gatewaySocial',

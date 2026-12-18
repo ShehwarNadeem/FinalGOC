@@ -1,12 +1,17 @@
 {
   "name": "FuZion",
   "short_name": "FuZion",
+  "id": "/",
+  "scope": "/",
+  "description": "Chat with friends, join communities and make voice and video calls.",
+  "categories": ["social", "communication"],
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1e1f22",
-  "theme_color": "#4100ff",
+  "background_color": "#101222",
+  "theme_color": "#101222",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose":"maskable" }
   ]
 }

@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto'
 
 const input = z.object({
   op: z.string(),
+  clientId: z.string().uuid().optional(),
   duration: z.union([z.literal(1), z.literal(4), z.literal(12)]).optional(),
   messageId: z.number().int().positive().optional(),
   emoji: z.enum(emojis).optional(),
@@ -35,7 +36,11 @@ const latest = {
 const ok = (v: unknown = {}) => NextResponse.json(v)
 const fail = (error = 'That action is unavailable.') =>
   NextResponse.json({ error }, { status: 400 })
-export async function runAction(me: string, data: unknown) {
+export async function runAction(
+  me: string,
+  data: unknown,
+  resolveUsername: (name: string) => Promise<string | null>,
+) {
   const parsed = input.safeParse(data)
   if (!parsed.success) return fail('Check your details and try again.')
   const { op, peer, community, call, text, video, sdp, sticker, before } =
@@ -60,14 +65,18 @@ export async function runAction(me: string, data: unknown) {
     return ok()
   }
   if (op === 'request' && text) {
+    const legacy = z.string().uuid().safeParse(text).success
+    const username = text.replace(/^@/, '').toLowerCase()
+    if (!legacy && !/^[a-z0-9_.-]{1,64}$/.test(username))
+      return fail('Enter a username like @nova.')
+    const userId = legacy ? null : await resolveUsername(username)
+    if (!legacy && !userId) return fail('Check the username and try again.')
     const other = await db.profile.findFirst({
-      where: z.string().uuid().safeParse(text).success
-        ? { id: text }
-        : { email: { equals: text, mode: 'insensitive' }, NOT: { email: '' } },
+      where: userId ? { userId } : { id: text },
       select: { id: true },
     })
     if (!other || other.id === me)
-      return fail('No other member found. Ask for their FuZion ID.')
+      return fail('No other member found. Check their username.')
     const id = [me, other.id].sort().join(':')
     const row = await db.friendship.upsert({
       where: { id },
@@ -189,10 +198,28 @@ export async function runAction(me: string, data: unknown) {
   }
   if (op === 'send' && target && text) {
     if (sticker && !stickers.some((s) => s === text)) return fail()
-    await db.message.create({
-      data: { ...target, authorId: me, text, sticker },
+    const { clientId } = parsed.data
+    const create = { ...target, authorId: me, text, sticker, clientId }
+    const row = clientId
+      ? await db.message.upsert({
+          where: { authorId_clientId: { authorId: me, clientId } },
+          create,
+          update: { clientId },
+        })
+      : await db.message.create({ data: create })
+    if (
+      row.communityId !== (community ?? null) ||
+      row.friendshipId !==
+        ('friendshipId' in target ? target.friendshipId : null)
+    )
+      return fail()
+    return ok({
+      id: row.id,
+      createdAt: row.createdAt,
+      clientId: row.clientId,
+      text: row.text,
+      sticker: row.sticker,
     })
-    return ok()
   }
   if (op === 'react' && target && messageId && emoji) {
     if (
@@ -252,6 +279,7 @@ export async function runAction(me: string, data: unknown) {
             take: 50,
             select: {
               id: true,
+              clientId: true,
               text: true,
               sticker: true,
               createdAt: true,

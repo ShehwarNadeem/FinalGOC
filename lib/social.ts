@@ -10,7 +10,12 @@ export type Activity = {
   activity?: string | null
   activityUntil?: string | null
 }
-export type Person = { id: string; name: string; imageUrl: string }
+export type Person = {
+  username?: string | null
+  id: string
+  name: string
+  imageUrl: string
+}
 export type Thread = Person &
   Activity & {
     preview?: string
@@ -21,6 +26,7 @@ export type Thread = Person &
     latestMine?: boolean
   }
 export type ChatMessage = {
+  clientId?: string | null
   id: number
   author: Person
   createdAt: string

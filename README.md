@@ -1,9 +1,13 @@
 # FuZion
 
-FuZion opens on Friends. Exchange FuZion IDs or use an exact email address
+FuZion opens on Friends. Use a friend’s username with or without @
 to send a request. Once accepted, friends can chat, send Spark stickers,
 make audio and video calls, and share a screen. Communities are optional.
 Create one and share its invite code to bring people into the general chat.
+
+Open Settings → Account to manage your profile and security. Select Install
+FuZion in Preferences or on the sign-in screen to add the web app to your
+phone. Messages and calls require an internet connection.
 
 ## Player lobby
 

@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { useUser, UserProfile, SignOutButton } from '@clerk/nextjs'
+import { InstallButton } from './install'
 import {
   Check,
   Play,
@@ -78,18 +80,40 @@ function readSettings() {
   return result
 }
 
-const ShowSettings = createContext(() => {})
+const ShowSettings = createContext<(account?: boolean) => void>(() => {})
+export function AccountButton({ children }: { children: ReactNode }) {
+  const show = useContext(ShowSettings)
+  return (
+    <button
+      type="button"
+      className="openAccount"
+      title="Account settings"
+      aria-label="Account settings"
+      onClick={() => show(true)}
+    >
+      {children}
+    </button>
+  )
+}
 
 export function SettingsButton() {
   const show = useContext(ShowSettings)
   return (
-    <button type="button" title="Settings" aria-label="Settings" onClick={show}>
+    <button
+      type="button"
+      title="Settings"
+      aria-label="Settings"
+      onClick={() => show()}
+    >
       <Settings />
     </button>
   )
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const { user } = useUser()
+  const [profile, selectProfile] = useState(false)
+  const account = profile && !!user
   const [prefs, setPrefs] = useState(defaults)
   const [open, setOpen] = useState(false)
   const [intro, play] = useState(0)
@@ -189,148 +213,202 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <ShowSettings.Provider
-      value={() => {
+      value={(account = false) => {
+        selectProfile(account)
         setOpen(true)
         sound('open')
       }}
     >
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="fz modal preferences">
-          <div>
-            <DialogTitle>
-              <Sparkles size={21} /> Make FuZion yours
-            </DialogTitle>
-            <DialogDescription>
-              {saved
-                ? 'Changes save automatically in this browser.'
-                : 'Storage is unavailable. Changes last until you reload.'}
-            </DialogDescription>
-          </div>
-          {options('palette', 'Theme')}
-          <fieldset className="soundOptions">
-            <legend>Sound effects</legend>
-            <div className="soundVolume">
+        <DialogContent
+          className={account ? 'accountShell' : 'fz modal preferences'}
+        >
+          {user && (
+            <nav aria-label="Settings" className="settingPages">
               <button
-                type="button"
-                aria-label={
-                  prefs.audio.enabled ? 'Mute effects' : 'Enable effects'
-                }
-                onClick={() => {
-                  change({
-                    ...prefs,
-                    audio: { ...prefs.audio, enabled: !prefs.audio.enabled },
-                  })
-                  if (!prefs.audio.enabled) unlockSound()
-                }}
+                aria-pressed={!account}
+                onClick={() => selectProfile(false)}
               >
-                {prefs.audio.enabled && prefs.audio.volume ? (
-                  <Volume2 />
-                ) : (
-                  <VolumeX />
-                )}
+                Preferences
               </button>
-              <input
-                aria-label="Effects volume"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                disabled={!prefs.audio.enabled}
-                value={prefs.audio.volume}
-                onChange={(e) =>
-                  change({
-                    ...prefs,
-                    audio: { ...prefs.audio, volume: e.target.valueAsNumber },
-                  })
-                }
-              />
-              <output>
-                {prefs.audio.enabled ? prefs.audio.volume + '%' : 'Off'}
-              </output>
-            </div>
-            {(['interface', 'alerts', 'calls'] as const).map((key, index) => (
-              <div key={key} className="soundRow">
-                <label>
+              <button
+                aria-pressed={account}
+                onClick={() => selectProfile(true)}
+              >
+                Account
+              </button>
+            </nav>
+          )}
+          {account ? (
+            <>
+              <header>
+                <div>
+                  <DialogTitle>Account settings</DialogTitle>
+                  <DialogDescription>
+                    {user.username
+                      ? '@' + user.username
+                      : 'Profile and security'}
+                  </DialogDescription>
+                </div>
+                <SignOutButton
+                  signOutCallback={() => window.location.assign('/sign-in')}
+                >
+                  <button type="button">Sign out</button>
+                </SignOutButton>
+              </header>
+              <UserProfile routing="virtual" />
+            </>
+          ) : (
+            <>
+              <div>
+                <DialogTitle>
+                  <Sparkles size={21} /> Make FuZion yours
+                </DialogTitle>
+                <DialogDescription>
+                  {saved
+                    ? 'Changes save automatically in this browser.'
+                    : 'Storage is unavailable. Changes last until you reload.'}
+                </DialogDescription>
+              </div>
+              <InstallButton />
+              {options('palette', 'Theme')}
+              <fieldset className="soundOptions">
+                <legend>Sound effects</legend>
+                <div className="soundVolume">
+                  <button
+                    type="button"
+                    aria-label={
+                      prefs.audio.enabled ? 'Mute effects' : 'Enable effects'
+                    }
+                    onClick={() => {
+                      change({
+                        ...prefs,
+                        audio: {
+                          ...prefs.audio,
+                          enabled: !prefs.audio.enabled,
+                        },
+                      })
+                      if (!prefs.audio.enabled) unlockSound()
+                    }}
+                  >
+                    {prefs.audio.enabled && prefs.audio.volume ? (
+                      <Volume2 />
+                    ) : (
+                      <VolumeX />
+                    )}
+                  </button>
                   <input
-                    type="checkbox"
-                    checked={prefs.audio[key]}
+                    aria-label="Effects volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
                     disabled={!prefs.audio.enabled}
+                    value={prefs.audio.volume}
                     onChange={(e) =>
                       change({
                         ...prefs,
-                        audio: { ...prefs.audio, [key]: e.target.checked },
+                        audio: {
+                          ...prefs.audio,
+                          volume: e.target.valueAsNumber,
+                        },
                       })
                     }
                   />
-                  {
-                    [
-                      'Intro & interactions',
-                      'Messages & requests',
-                      'Ringtone & call controls',
-                    ][index]
-                  }
-                </label>
+                  <output>
+                    {prefs.audio.enabled ? prefs.audio.volume + '%' : 'Off'}
+                  </output>
+                </div>
+                {(['interface', 'alerts', 'calls'] as const).map(
+                  (key, index) => (
+                    <div key={key} className="soundRow">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={prefs.audio[key]}
+                          disabled={!prefs.audio.enabled}
+                          onChange={(e) =>
+                            change({
+                              ...prefs,
+                              audio: {
+                                ...prefs.audio,
+                                [key]: e.target.checked,
+                              },
+                            })
+                          }
+                        />
+                        {
+                          [
+                            'Intro & interactions',
+                            'Messages & requests',
+                            'Ringtone & call controls',
+                          ][index]
+                        }
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={'Preview ' + key}
+                        disabled={
+                          !prefs.audio.enabled ||
+                          !prefs.audio[key] ||
+                          !prefs.audio.volume
+                        }
+                        onClick={() =>
+                          sound(
+                            key === 'interface'
+                              ? 'launch'
+                              : key === 'alerts'
+                                ? 'message'
+                                : 'ring',
+                          )
+                        }
+                      >
+                        <Play />
+                      </button>
+                    </div>
+                  ),
+                )}
+                <small>Call voices use your device volume.</small>
+              </fieldset>
+              <div className="chatPreview" aria-label="Chat preview">
+                <article>
+                  <p>Game night?</p>
+                </article>
+                <article className="mine">
+                  <p>Count me in! 🎮</p>
+                </article>
+              </div>
+              {options('wallpaper', 'Chat background')}
+              {options('bubble', 'Message shape')}
+              {options('textSize', 'Message size')}
+              {options('density', 'Spacing')}
+              {options('surface', 'Panels')}
+              {options('intro', 'Launch animation')}
+              {reduced && (
+                <small>
+                  Your device’s reduced motion setting pauses the intro.
+                </small>
+              )}
+              <div className="prefActions">
                 <button
-                  type="button"
-                  aria-label={'Preview ' + key}
-                  disabled={
-                    !prefs.audio.enabled ||
-                    !prefs.audio[key] ||
-                    !prefs.audio.volume
-                  }
-                  onClick={() =>
-                    sound(
-                      key === 'interface'
-                        ? 'launch'
-                        : key === 'alerts'
-                          ? 'message'
-                          : 'ring',
-                    )
-                  }
+                  disabled={reduced}
+                  onClick={() => {
+                    setOpen(false)
+                    play(Date.now())
+                  }}
                 >
                   <Play />
+                  Replay intro
+                </button>
+                <button onClick={() => change(defaults)}>
+                  <RotateCcw />
+                  Reset
                 </button>
               </div>
-            ))}
-            <small>Call voices use your device volume.</small>
-          </fieldset>
-          <div className="chatPreview" aria-label="Chat preview">
-            <article>
-              <p>Game night?</p>
-            </article>
-            <article className="mine">
-              <p>Count me in! 🎮</p>
-            </article>
-          </div>
-          {options('wallpaper', 'Chat background')}
-          {options('bubble', 'Message shape')}
-          {options('textSize', 'Message size')}
-          {options('density', 'Spacing')}
-          {options('surface', 'Panels')}
-          {options('intro', 'Launch animation')}
-          {reduced && (
-            <small>
-              Your device’s reduced motion setting pauses the intro.
-            </small>
+              <p className="dedication">Made with 💝 for the Community</p>
+            </>
           )}
-          <div className="prefActions">
-            <button
-              disabled={reduced}
-              onClick={() => {
-                setOpen(false)
-                play(Date.now())
-              }}
-            >
-              <Play />
-              Replay intro
-            </button>
-            <button onClick={() => change(defaults)}>
-              <RotateCcw />
-              Reset
-            </button>
-          </div>
-          <p className="dedication">Made with 💝 for the Community</p>
         </DialogContent>
       </Dialog>
       {intro !== 0 && (
