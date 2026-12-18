@@ -3,14 +3,16 @@ import './globals.css'
 
 import './fuzion.css'
 import './appearance.css'
+import './lobby.css'
 import { AppearanceProvider } from '@/components/appearance'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
-import { Open_Sans } from 'next/font/google'
+import { Open_Sans, Space_Grotesk } from 'next/font/google'
 import { ReactNode } from 'react'
 
 const openSans = Open_Sans({ subsets: ['latin'] })
+const display = Space_Grotesk({ subsets: ['latin'], variable: '--display' })
 
 export const metadata: Metadata = {
   title: 'FuZion',
@@ -24,7 +26,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
-        <body className={cn(openSans.className, 'bg-white dark:bg-[#313338]')}>
+        <body
+          className={cn(
+            display.variable,
+            openSans.className,
+            'bg-white dark:bg-[#313338]',
+          )}
+        >
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"

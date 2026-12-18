@@ -5,6 +5,13 @@ to send a request. Once accepted, friends can chat, send Spark stickers,
 make audio and video calls, and share a screen. Communities are optional.
 Create one and share its invite code to bring people into the general chat.
 
+## Player lobby
+
+- Set a game or squad status for 1, 4 or 12 hours. Only accepted friends can see it.
+- Press Ctrl+K or Cmd+K to find a friend, game or community.
+- Star a chat to pin it in this browser. Unsent drafts stay in the current tab.
+- Search the current conversation and react to messages or stickers.
+
 
 ## Local development
 

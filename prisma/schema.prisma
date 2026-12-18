@@ -8,14 +8,17 @@ datasource db {
 }
 
 model Profile {
-  id       String       @id @default(uuid())
-  userId   String       @unique
-  sent     Friendship[] @relation("sent")
-  received Friendship[] @relation("received")
-  messages Message[]
-  name     String
-  imageUrl String       @db.Text
-  email    String       @db.Text
+  id            String       @id @default(uuid())
+  userId        String       @unique
+  sent          Friendship[] @relation("sent")
+  received      Friendship[] @relation("received")
+  messages      Message[]
+  name          String
+  imageUrl      String       @db.Text
+  email         String       @db.Text
+  activity      String?
+  activityUntil DateTime?
+  reactions     Reaction[]
 
   servers Server[]
 
@@ -86,6 +89,7 @@ model Friendship {
 }
 
 model Message {
+  reactions    Reaction[]
   id           Int         @id @default(autoincrement())
   authorId     String
   author       Profile     @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -99,6 +103,17 @@ model Message {
 
   @@index([friendshipId, id])
   @@index([communityId, id])
+}
+
+model Reaction {
+  messageId Int
+  profileId String
+  emoji     String
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, profileId, emoji])
+  @@index([profileId])
 }
 
 model Call {

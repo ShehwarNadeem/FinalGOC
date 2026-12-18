@@ -3,16 +3,32 @@ import { SettingsButton } from '@/components/appearance'
 
 const AuthLayout = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="authFz min-h-full flex flex-col items-center justify-center gap-6 py-8">
-      <div className="fz authSettings">
-        <SettingsButton />
+    <div className="authFz gateway">
+      <div className="gatewayArt" aria-hidden="true" />
+      <header>
+        <div className="wordmark">
+          <Image src="/fuzion.svg" width={45} height={45} alt="" priority />
+          FuZion
+        </div>
+        <div className="fz">
+          <SettingsButton />
+        </div>
+      </header>
+      <div className="gatewayBody">
+        <section className="account">{children}</section>
+        <div className="gatewayCaption">
+          <span className="eyebrow">
+            <span className="pulse" />
+            FuZion social
+          </span>
+          <h1>
+            Good game.
+            <br />
+            <em>Better company.</em>
+          </h1>
+        </div>
       </div>
-      <div className="flex items-center gap-3 text-3xl font-bold tracking-tight">
-        <Image src="/fuzion.svg" width={52} height={52} alt="" priority />
-        FuZion
-      </div>
-      {children}
-      <p className="dedication">Made with 💝 for the Community</p>
+      <footer className="dedication">Made with 💝 for the Community</footer>
     </div>
   )
 }

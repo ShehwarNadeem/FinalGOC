@@ -1,11 +1,25 @@
 export const stickers = ['Hello', 'Love', 'GG', 'LOL', 'Wow', 'Chill'] as const
-export type Person = { id: string; name: string; imageUrl: string }
-export type Thread = Person & {
-  community?: boolean
-  inviteCode?: string
-  latest?: number
-  latestMine?: boolean
+export const emojis = ['🔥', '💜', '😂', '🎮', '🫡', '⚡'] as const
+export type Reaction = {
+  messageId: number
+  emoji: string
+  count: number
+  mine: boolean
 }
+export type Activity = {
+  activity?: string | null
+  activityUntil?: string | null
+}
+export type Person = { id: string; name: string; imageUrl: string }
+export type Thread = Person &
+  Activity & {
+    preview?: string
+    members?: number
+    community?: boolean
+    inviteCode?: string
+    latest?: number
+    latestMine?: boolean
+  }
 export type ChatMessage = {
   id: number
   author: Person
@@ -14,7 +28,8 @@ export type ChatMessage = {
   sticker: boolean
 }
 export type Ring = { id: string; caller: string; video: boolean }
-export type Snapshot = {
+export type Snapshot = Activity & {
+  reactions: Reaction[]
   friends: Thread[]
   incoming: Person[]
   outgoing: Person[]

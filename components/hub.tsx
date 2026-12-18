@@ -7,8 +7,9 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Hash,
-  MessageCircle,
+  Gamepad2,
+  Star,
+  Command,
   Phone,
   Plus,
   Search,
@@ -28,7 +29,17 @@ import {
   Thread,
   Snapshot,
   ChatMessage,
+  Reaction,
 } from '@/lib/social'
+import {
+  ActivityEditor,
+  Avatar,
+  Lobby,
+  Switcher,
+  ThreadLabel,
+  summary,
+} from './lobby'
+import { target, Reactions, MessageSearch } from './conversation'
 import { Spark } from './spark'
 import { SettingsButton } from './appearance'
 import { sound, stopSound } from '@/lib/sound'
@@ -43,26 +54,13 @@ const titles = {
   requests: 'Friend requests',
   invite: 'Invite members',
 }
-function Avatar({ p }: { p: Person }) {
-  return (
-    <span className="portrait">
-      {p.imageUrl ? (
-        <Image src={p.imageUrl} unoptimized width={44} height={44} alt="" />
-      ) : (
-        p.name.slice(0, 2).toUpperCase()
-      )}
-    </span>
-  )
-}
-function target(t: Thread | null) {
-  return !t ? {} : t.community ? { community: t.id } : { peer: t.id }
-}
 const empty: Snapshot = {
   friends: [],
   communities: [],
   incoming: [],
   outgoing: [],
   messages: [],
+  reactions: [],
   ring: null,
 }
 export function Hub({ me }: { me: Person }) {
@@ -77,6 +75,45 @@ export function Hub({ me }: { me: Person }) {
     [session, setSession] = useState<Session | null>(null)
   const [offline, disconnect] = useState(false),
     [loaded, ready] = useState(false)
+  const [overlay, display] = useState<'activity' | 'jump' | null>(null)
+  const [pins, setPins] = useState<string[]>([])
+  const pinKey = 'fuzion-pins-' + me.id
+  const firstId = useRef<number>()
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(pinKey) || '[]')
+      if (Array.isArray(saved))
+        setPins(saved.filter((id) => typeof id === 'string'))
+    } catch {}
+  }, [pinKey])
+  function pin(id: string) {
+    const next = pins.includes(id)
+      ? pins.filter((p) => p !== id)
+      : [id, ...pins]
+    setPins(next)
+    sound('switch')
+    try {
+      localStorage.setItem(pinKey, JSON.stringify(next))
+    } catch {
+      notify('Pins will reset on reload.')
+    }
+  }
+  useEffect(() => {
+    function jump(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !session &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        e.preventDefault()
+        display('jump')
+        sound('open')
+      }
+    }
+    window.addEventListener('keydown', jump)
+    return () => window.removeEventListener('keydown', jump)
+  }, [session])
   const seq = useRef(0),
     first = useRef(true)
   const active = useRef(thread),
@@ -90,10 +127,13 @@ export function Hub({ me }: { me: Person }) {
       const result = await api<Snapshot>('sync', {
         ...target(thread),
         after: cursor.current,
+        firstId: firstId.current,
       })
       if (seq.current !== n) return
       if (thread && result.messages.length)
         cursor.current = result.messages.at(-1)?.id
+      if (!firstId.current && result.messages.length)
+        firstId.current = result.messages[0].id
       const prior = previous.current
       previous.current = result
       if (prior && !result.ring) {
@@ -176,11 +216,13 @@ export function Hub({ me }: { me: Person }) {
   }
   function pick(t: Thread | null) {
     sound(t ? 'open' : 'close')
+    display(null)
+    firstId.current = undefined
     cursor.current = undefined
     seq.current++
     active.current = t
     select(t)
-    setData((d) => ({ ...d, messages: [] }))
+    setData((d) => ({ ...d, messages: [], reactions: [] }))
     filter('')
     if (t) tab(!!t.community)
   }
@@ -258,9 +300,16 @@ export function Hub({ me }: { me: Person }) {
     setSession(null)
     if (message) notify(message)
   }, [])
-  const list = (groups ? data.communities : data.friends)
+  const all = [...data.friends, ...data.communities].sort(
+    (a, b) =>
+      Number(pins.includes(b.id)) - Number(pins.includes(a.id)) ||
+      (b.latest || 0) - (a.latest || 0),
+  )
+  const current = all.find((t) => t.id === thread?.id) || thread
+  const list = all
+    .filter((p) => !!p.community === groups)
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => (b.latest || 0) - (a.latest || 0))
+
   const caller = data.friends.find((f) => f.id === data.ring?.caller)
   const ringing = !session && caller ? data.ring?.id : undefined
   useEffect(() => {
@@ -277,7 +326,7 @@ export function Hub({ me }: { me: Person }) {
   const count = data.incoming.length
   const add = () => show(groups ? 'create' : 'request')
   return (
-    <main className={'fz' + (thread ? ' selected' : '')}>
+    <main className={'fz premium' + (thread ? ' selected' : '')}>
       <header className="top glass">
         <button className="brand" onClick={() => switchTab(false)}>
           <Image src="/fuzion.svg" width={42} height={42} alt="" />
@@ -296,6 +345,16 @@ export function Hub({ me }: { me: Person }) {
           ))}
         </nav>
         <div className="tools">
+          <button
+            className="quickJump"
+            aria-label="Jump to a chat"
+            title="Jump to a chat"
+            onClick={() => display('jump')}
+          >
+            <Command />
+            <span>Jump to</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <SettingsButton />
           <button
             className="inbox"
@@ -311,6 +370,17 @@ export function Hub({ me }: { me: Person }) {
       </header>
       <div className="work">
         <aside className="glass">
+          <button className="playerCard" onClick={() => display('activity')}>
+            <Avatar p={me} />
+            <span className="playerLabel">
+              <strong>{me.name}</strong>
+              <small>
+                <Gamepad2 size={14} />
+                {data.activity || 'Set game activity'}
+              </small>
+            </span>
+            <ChevronRight />
+          </button>
           <div className="line">
             <h2>{groups ? 'Communities' : 'Messages'}</h2>
             <button
@@ -350,12 +420,13 @@ export function Hub({ me }: { me: Person }) {
                   if (thread?.id !== t.id) pick(t)
                 }}
               >
-                <Avatar p={t} />
-                <strong>{t.name}</strong>
+                <ThreadLabel item={t} />
                 {(t.latest || 0) > (seen.current.get(t.id) || 0) && (
                   <span aria-label="New message" className="unread" />
                 )}
-                {t.community ? <Hash /> : <MessageCircle />}
+                {pins.includes(t.id) && (
+                  <Star className="pinnedStar" fill="currentColor" />
+                )}
               </button>
             ))}
             {!list.length && loaded && (
@@ -380,70 +451,53 @@ export function Hub({ me }: { me: Person }) {
           </div>
         </aside>
         <section className="glass stage">
-          {thread ? (
+          {current ? (
             <Chat
-              key={thread.id}
-              thread={thread}
+              key={current.id}
+              thread={current}
+              pinnedChat={pins.includes(current.id)}
+              pin={() => pin(current.id)}
+              reactions={data.reactions}
+              onOlder={(id) => {
+                if (active.current === thread) firstId.current = id
+              }}
               me={me}
               messages={data.messages}
               sync={sync}
               back={() => pick(null)}
               invite={() => show('invite')}
-              call={(video) => setSession({ video, peer: thread })}
+              call={(video) => setSession({ video, peer: current })}
               notify={notify}
             />
           ) : (
-            <div className="welcome">
-              <div className="orbit">
-                <Spark mood={groups ? 'GG' : 'Hello'} />
-                <i>
-                  <MessageCircle />
-                </i>
-                <i>
-                  <Users />
-                </i>
-              </div>
-              <h1>
-                {groups ? (
-                  'Your people, your space'
-                ) : (
-                  <>
-                    Hey, <em>{me.name.split(' ')[0]}</em>
-                  </>
-                )}
-              </h1>
-              <p>
-                {groups
-                  ? 'Bring friends together in a shared community chat.'
-                  : count
-                    ? 'You have new friend requests waiting.'
-                    : data.friends.length
-                      ? 'Pick a friend to send a message or start a call.'
-                      : 'Add a friend to start chatting, calling and sharing your screen.'}
-              </p>
-              <div className="tools">
-                <button
-                  className="primary"
-                  onClick={!groups && count ? () => show('requests') : add}
-                >
-                  {groups ? <Plus /> : <UserPlus />}
-                  {groups
-                    ? 'Create community'
-                    : count
-                      ? 'View requests'
-                      : 'Add friend'}
-                </button>
-                <button
-                  className="sq"
-                  onClick={() => (groups ? show('join') : copy(me.id))}
-                >
-                  {groups ? 'Join with code' : 'Copy my ID'}
-                </button>
-              </div>
-            </div>
+            <Lobby
+              data={data}
+              me={me}
+              groups={groups}
+              pick={pick}
+              add={add}
+              join={() => show('join')}
+              requests={() => show('requests')}
+              copy={() => copy(me.id)}
+              edit={() => display('activity')}
+              pinIds={pins}
+            />
           )}
         </section>
       </div>
+      {overlay === 'activity' && (
+        <ActivityEditor data={data} close={() => display(null)} sync={sync} />
+      )}
+      {overlay === 'jump' && (
+        <Switcher
+          items={all}
+          pick={(t) => {
+            if (thread?.id === t.id) display(null)
+            else pick(t)
+          }}
+          close={() => display(null)}
+        />
+      )}
       {offline && (
         <button className="notice" onClick={sync}>
           Connection interrupted · Retry
@@ -562,6 +616,7 @@ export function Hub({ me }: { me: Person }) {
             <button
               className="primary"
               onClick={() => {
+                display(null)
                 show(null)
                 setSession({
                   peer: caller,
@@ -591,6 +646,10 @@ export function Hub({ me }: { me: Person }) {
 }
 
 function Chat({
+  pinnedChat,
+  pin,
+  reactions,
+  onOlder,
   thread,
   me,
   messages,
@@ -600,6 +659,10 @@ function Chat({
   call,
   notify,
 }: {
+  pinnedChat: boolean
+  pin: () => void
+  reactions: Reaction[]
+  onOlder: (id: number) => void
   thread: Thread
   me: Person
   messages: ChatMessage[]
@@ -609,11 +672,29 @@ function Chat({
   call: (video: boolean) => void
   notify: (s: string) => void
 }) {
-  const [draft, type] = useState(''),
+  const [searching, setSearching] = useState(false)
+  const draftKey = 'fuzion-draft-' + me.id + '-' + thread.id
+  const [draft, setDraft] = useState(() => {
+      try {
+        return sessionStorage.getItem(draftKey) || ''
+      } catch {
+        return ''
+      }
+    }),
     [picker, toggle] = useState(false),
     [busy, wait] = useState(false)
   const [log, setLog] = useState<ChatMessage[]>([]),
     [more, setMore] = useState(true)
+  function type(value: string) {
+    setDraft(value)
+    try {
+      if (value) sessionStorage.setItem(draftKey, value)
+      else sessionStorage.removeItem(draftKey)
+    } catch {}
+  }
+  const byMessage = new Map<number, Reaction[]>()
+  for (const r of reactions)
+    byMessage.set(r.messageId, [...(byMessage.get(r.messageId) || []), r])
   const area = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   useEffect(() => {
@@ -634,6 +715,10 @@ function Chat({
         ...target(thread),
         before: log[0].id,
       })
+      if (rows.length) {
+        onOlder(rows[0].id)
+        void sync()
+      }
       setMore(rows.length === 50)
       setLog((old) => [
         ...rows,
@@ -668,8 +753,26 @@ function Chat({
         <Avatar p={thread} />
         <strong>
           {thread.name}
-          {thread.community && <span> # general</span>}
+          <small>
+            {thread.community ? '# general · ' : ''}
+            {summary(thread)}
+          </small>
         </strong>
+        <button
+          title="Search messages"
+          aria-label="Search messages"
+          onClick={() => setSearching(true)}
+        >
+          <Search />
+        </button>
+        <button
+          title={pinnedChat ? 'Unpin chat' : 'Pin chat'}
+          aria-label={pinnedChat ? 'Unpin chat' : 'Pin chat'}
+          aria-pressed={pinnedChat}
+          onClick={pin}
+        >
+          <Star fill={pinnedChat ? 'currentColor' : 'none'} />
+        </button>
         {thread.community ? (
           <button onClick={invite}>
             <UserPlus /> Invite
@@ -731,9 +834,19 @@ function Chat({
               })}
             </small>
             {m.sticker ? <Spark mood={m.text} /> : <p>{m.text}</p>}
+            <Reactions
+              id={m.id}
+              rows={byMessage.get(m.id) || []}
+              thread={thread}
+              sync={sync}
+              notify={notify}
+            />
           </article>
         ))}
       </div>
+      {searching && (
+        <MessageSearch thread={thread} close={() => setSearching(false)} />
+      )}
       {picker && (
         <div className="stickers">
           <strong>FuZion · Spark</strong>

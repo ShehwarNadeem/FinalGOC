@@ -1,0 +1,841 @@
+/* A full-bleed entry scene with a readable, independent sign-in surface. */
+.gateway {
+  min-height: 100dvh;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 24px clamp(24px, 5vw, 98px);
+  color: white;
+}
+.gatewayArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #070819ee, transparent 62%),
+    linear-gradient(
+      0deg,
+      #060719eb,
+      transparent 41%,
+      transparent 80%,
+      #0b0b284f
+    ),
+    url('/horizon.webp') 68% center/cover no-repeat;
+}
+.gateway > header,
+.gatewayBody,
+.wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wordmark,
+.gatewayCaption h1,
+.premium .brand,
+.premium h1,
+.premium h2,
+.premium h3,
+.premium .line,
+.fz.modal h2 {
+  font-family: var(--display), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.wordmark {
+  font-size: 29px;
+  gap: 9px;
+}
+.gateway > header button {
+  background: #12132c99;
+  border: 1px solid #fff3;
+  color: white;
+  backdrop-filter: blur(12px);
+}
+.gatewayBody {
+  flex: 1;
+  padding: 28px 0;
+  justify-content: flex-start;
+  gap: clamp(32px, 7vw, 160px);
+}
+.gateway .account {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 0;
+}
+.gateway .gatewayCard {
+  border: 1px solid #d6cfff35;
+  background: #0e1025e6;
+  backdrop-filter: blur(26px);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 30px 90px #05062288;
+}
+.gateway .gatewaySocial {
+  background: #ffffff0e;
+  border: 1px solid #ffffff25;
+  color: #fff;
+}
+.gateway .gatewaySocial:hover {
+  background: #ffffff21;
+}
+.gateway .gatewayLink {
+  color: #c1b2ff;
+}
+.gateway .gatewaySubmit {
+  background: linear-gradient(110deg, #805bfe, #6040df);
+  box-shadow: 0 6px 25px #6e4ae541;
+}
+.gatewayCaption {
+  align-self: flex-end;
+  text-shadow: 0 3px 18px #080b26cc;
+}
+.gatewayCaption h1 {
+  font-size: clamp(40px, 4.6vw, 90px);
+  line-height: 1.03;
+  margin-top: 12px;
+}
+.gatewayCaption em {
+  color: #dacfff;
+  font-style: normal;
+}
+.gateway .dedication {
+  color: #e0e1f3;
+  text-align: left;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #edeaff;
+}
+.pulse {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #60ffce;
+  box-shadow: 0 0 12px #49e5b7;
+}
+@media (max-width: 940px) {
+  .gateway {
+    padding: 18px 10px;
+  }
+  .gatewayCaption {
+    display: none;
+  }
+  .gatewayBody {
+    justify-content: center;
+    padding: 46px 0;
+  }
+  .gateway > header {
+    padding: 0 12px;
+  }
+  .gateway .dedication {
+    text-align: center;
+  }
+  .gatewayArt {
+    background-position:
+      center,
+      center,
+      76% 26%;
+  }
+  .gateway .gatewayCard {
+    margin-inline: 0;
+    max-width: calc(100vw - 36px);
+  }
+}
+@media (min-width: 941px) and (min-aspect-ratio: 2/1) {
+  .gatewayArt {
+    background-position: center;
+  }
+}
+
+/* Player lobby */
+main.fz.premium {
+  --rule: 1px solid color-mix(in srgb, var(--haze) 11%, transparent);
+  --soft: color-mix(in srgb, var(--haze) 5%, transparent);
+  padding: clamp(12px, 1.45vw, 26px);
+  gap: 16px;
+  background:
+    radial-gradient(
+      ellipse at 0 0,
+      color-mix(in srgb, var(--aura) 55%, transparent),
+      transparent 49%
+    ),
+    radial-gradient(
+      ellipse at 95% 100%,
+      color-mix(in srgb, var(--horizon) 48%, transparent),
+      transparent 52%
+    ),
+    var(--sky);
+}
+.premium .top,
+.premium .work {
+  width: 100%;
+  max-width: 1740px;
+  margin: 0 auto;
+}
+.premium .glass {
+  border-radius: 22px;
+  border: var(--rule);
+}
+.premium .top.glass {
+  padding: 9px 19px;
+  grid-template-columns: minmax(170px, 1fr) auto minmax(270px, 1fr);
+  border-radius: 19px;
+}
+.premium .brand {
+  font-size: 27px;
+  gap: 7px;
+}
+.premium .brand img {
+  width: 39px;
+  filter: drop-shadow(0 4px 12px #634aff33);
+}
+.premium .top nav {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.premium .top nav button {
+  border: 1px solid transparent;
+  gap: 8px;
+  border-radius: 12px;
+}
+.premium .top nav button[aria-pressed='true'] {
+  background: var(--shine);
+  color: var(--tint);
+  border-color: color-mix(in srgb, var(--tint) 24%, transparent);
+  box-shadow: none;
+}
+.premium .top .tools {
+  gap: 5px;
+}
+.premium button.quickJump {
+  background: var(--soft);
+  border: var(--rule);
+  color: var(--sub);
+  padding: 7px 10px;
+  border-radius: 11px;
+  font-size: 12px;
+  gap: 7px;
+}
+.premium button.quickJump svg {
+  width: 15px;
+}
+.quickJump kbd {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 1px 4px;
+  border: var(--rule);
+  border-radius: 5px;
+}
+.premium .work {
+  gap: 16px;
+  grid-template-columns: clamp(285px, 24vw, 350px) minmax(0, 1fr);
+}
+.premium aside {
+  padding: 16px;
+  gap: 13px;
+}
+.premium .playerCard {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  padding: 9px 8px 16px;
+  border-radius: 0;
+  border-bottom: var(--rule);
+}
+.premium .playerCard .portrait {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3px var(--tint);
+  border-radius: 50%;
+}
+.premium .line {
+  margin: 2px 4px;
+}
+.premium .line button {
+  padding: 7px;
+  border-radius: 10px;
+}
+.premium aside .actions {
+  padding-top: 12px;
+  gap: 3px;
+}
+.premium aside .actions button {
+  font-size: 13px;
+}
+.premium aside .actions button:not(.primary) {
+  color: var(--sub);
+}
+.premium .row {
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+}
+.premium .row[aria-current='true'] {
+  border: var(--rule);
+}
+.playerLabel {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.playerLabel strong,
+.fz .playerLabel small,
+.premium .bar small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fz .playerLabel strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.fz .playerLabel small,
+.premium .bar small {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+  margin-top: 2px;
+  color: var(--sub);
+}
+.playerLabel small svg {
+  display: inline;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--ice);
+}
+.premium .playerCard > svg,
+.premium .row > svg {
+  color: var(--sub);
+}
+.premium .row .pinnedStar,
+.premium .bar [aria-pressed='true'] {
+  color: var(--ice);
+}
+.premium .rows,
+.premium .lobby,
+.premium .feed,
+.fz .results,
+.fz #results {
+  scrollbar-width: thin;
+  scrollbar-color: var(--shine) transparent;
+}
+.premium .lobby {
+  padding: clamp(14px, 1.7vw, 32px);
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 23px;
+}
+.lobby > * {
+  flex: none;
+}
+.horizon {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  border-radius: 19px;
+  display: flex;
+  align-items: center;
+  min-height: clamp(240px, 23vw, 394px);
+  padding: clamp(24px, 3vw, 62px);
+  background: #10102b url('/horizon.webp') 64% 42% / cover no-repeat;
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px #ffffff29,
+    0 13px 32px #06091b21;
+}
+.horizon:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0d0b30e3 0%, #100d36a1 33%, transparent 68%),
+    linear-gradient(0deg, #0d0d3444, transparent);
+}
+.heroCopy {
+  max-width: 58%;
+  min-width: 0;
+}
+.horizon h1 {
+  font-size: clamp(34px, 3.6vw, 72px);
+  line-height: 1.1;
+  margin: 17px 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.horizon h1 span {
+  color: #dbd1ff;
+}
+.horizon p {
+  color: #f1eeff;
+  font-size: clamp(13px, 1.1vw, 17px);
+  max-width: 355px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.fz .horizon button.primary {
+  margin-top: 23px;
+  color: #171435;
+  background: #f2f0ff;
+  box-shadow: 0 6px 20px #08072533;
+  border-radius: 12px;
+  padding: 12px 18px;
+}
+.fz .horizon button.primary:hover {
+  background: #fff;
+  transform: translateY(-2px);
+}
+.quickActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.premium .quickActions button,
+.premium .lobbyGrid button,
+.premium .zeroState,
+.premium .pinnedList button {
+  padding: 14px;
+  justify-content: flex-start;
+  gap: 12px;
+  border: var(--rule);
+  border-radius: 15px;
+  background: linear-gradient(115deg, var(--soft), transparent);
+}
+.premium .quickActions button:hover,
+.premium .lobbyGrid button:hover,
+.premium .pinnedList button:hover {
+  background: var(--wash);
+  border-color: var(--tint);
+  transform: translateY(-2px);
+}
+.quickActions i {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--tint);
+  background: var(--shine);
+}
+.quickActions button:nth-child(2) i {
+  color: var(--ice);
+  background: color-mix(in srgb, var(--ice) 12%, transparent);
+}
+.quickActions button:nth-child(3) i {
+  background: color-mix(in srgb, #ed8a42 17%, transparent);
+  color: #ffbd8f;
+}
+[data-palette='Daylight'] .quickActions button:nth-child(3) i {
+  color: #98421b;
+}
+.premium .quickActions button > svg,
+.lobbyGrid button > svg {
+  margin-left: auto;
+  color: var(--sub);
+  opacity: 0.8;
+}
+.premium .lobby h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  margin-bottom: 13px;
+}
+.lobby h3 svg {
+  color: var(--tint);
+  width: 19px;
+}
+.lobbyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 10px;
+}
+.zeroState {
+  display: flex;
+  align-items: center;
+}
+.zeroState > svg {
+  color: var(--tint);
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.zeroState p {
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.premium .zeroState button {
+  margin-left: auto;
+  color: var(--tint);
+  white-space: nowrap;
+}
+.pinnedList > div {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+.premium .pinnedList button {
+  padding: 8px 14px 8px 8px;
+  max-width: 200px;
+  flex: none;
+}
+.pinnedList strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pinnedList .portrait {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.premium .bar strong {
+  min-width: 0;
+}
+.premium .bar {
+  padding: 13px 17px;
+  background: var(--soft);
+}
+.fz .bar > button {
+  flex: none;
+}
+.fz .reactions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.fz .mine .reactions {
+  justify-content: flex-end;
+}
+.fz .reactions button {
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sub);
+  border: var(--rule);
+  background: var(--soft);
+  border-radius: 13px;
+}
+.fz .reactions button[aria-pressed='true'],
+.fz .activityEditor button[aria-pressed='true'] {
+  background: var(--shine);
+  border-color: var(--tint);
+  color: var(--ink);
+}
+.fz .reactions .addReact {
+  border: 0;
+  background: none;
+}
+.fz button.addReact svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.fz .reactions button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.fz .emojiPanel {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: var(--rule);
+  padding: 4px;
+  border-radius: 16px;
+}
+.fz .emojiPanel button {
+  font-size: 17px;
+  padding: 4px;
+  border-color: transparent;
+}
+.fz .activityEditor .modes {
+  display: grid;
+  gap: 6px;
+}
+.fz .activityEditor .modes button,
+.fz .duration button {
+  border: var(--edge);
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.fz .activityEditor .modes button svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+.duration {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.fz .duration button {
+  flex: 1;
+  justify-content: center;
+}
+.fz.modal.switcher {
+  width: min(94vw, 540px);
+  padding: 25px;
+}
+.fz.modal.switcher h2,
+.fz .match {
+  overflow-wrap: anywhere;
+}
+.fz.modal .jumpInput {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.fz.modal .jumpInput input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+.fz.modal .jumpInput button {
+  padding: 13px;
+}
+.fz .results,
+.fz #results {
+  overflow-y: auto;
+  max-height: 50dvh;
+}
+.fz .match {
+  padding: 12px 4px;
+  border-bottom: var(--edge);
+}
+.fz .match p {
+  color: var(--ink);
+  margin-top: 4px;
+}
+@media (max-width: 1120px) {
+  .premium .quickActions button > svg {
+    display: none;
+  }
+  .premium .quickActions button {
+    padding: 9px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .premium .quickActions i {
+    width: 30px;
+    height: 30px;
+    flex: none;
+  }
+  .premium .top.glass {
+    grid-template-columns: auto 1fr auto;
+  }
+  .premium nav {
+    justify-self: center;
+  }
+  .premium .quickJump kbd,
+  .premium .quickJump span {
+    display: none;
+  }
+  .premium .horizon {
+    background-position: 63% center;
+  }
+}
+@media (max-width: 920px) {
+  .premium .quickActions button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .premium .top nav button {
+    padding: 10px;
+  }
+  .premium .zeroState > svg {
+    display: none;
+  }
+  .premium .heroCopy {
+    max-width: 67%;
+  }
+  .premium .bar {
+    gap: 3px;
+    padding: 12px;
+  }
+  .premium .bar button {
+    padding: 7px;
+  }
+}
+@media (max-width: 760px) {
+  main.fz.premium {
+    gap: 9px;
+    padding: 9px;
+  }
+  .premium .top.glass {
+    grid-template-columns: 1fr auto;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .premium .brand {
+    font-size: 22px;
+  }
+  .premium .brand img {
+    width: 32px;
+  }
+  .premium .top .tools {
+    gap: 0;
+  }
+  .premium .top .tools > button {
+    padding: 8px;
+  }
+  .premium .top nav {
+    justify-self: stretch;
+  }
+  .premium .top nav button {
+    padding: 8px 4px;
+  }
+  .premium:not(.selected) .work {
+    flex-direction: column;
+    overflow: auto;
+    gap: 10px;
+  }
+  .premium:not(.selected) .stage {
+    display: flex;
+    order: -1;
+    flex: none;
+  }
+  .premium:not(.selected) aside {
+    flex: none;
+  }
+  .premium:not(.selected) aside .rows {
+    flex: auto;
+    overflow: visible;
+  }
+  .premium:not(.selected) aside :is(.playerCard, .actions, .requests) {
+    display: none;
+  }
+  .premium:not(.selected) .lobby {
+    overflow: visible;
+    padding: 10px;
+    gap: 12px;
+  }
+  .premium .horizon {
+    min-height: 192px;
+    padding: 16px;
+    border-radius: 15px;
+    background-position: 61% center;
+  }
+  .premium .heroCopy {
+    max-width: 66%;
+  }
+  .premium .horizon h1 {
+    font-size: clamp(26px, 6vw, 36px);
+    margin: 9px 0;
+  }
+  .premium .horizon p {
+    font-size: 12px;
+  }
+  .premium .eyebrow {
+    font-size: 9px;
+  }
+  .premium .horizon button.primary {
+    padding: 9px 12px;
+    font-size: 12px;
+    margin-top: 14px;
+  }
+  .premium .quickActions {
+    gap: 6px;
+  }
+  .premium .quickActions button {
+    padding: 9px 2px;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+  .premium .activityList {
+    display: none;
+  }
+  .premium .lobby h3 {
+    font-size: 17px;
+  }
+  .premium .bar {
+    padding: 10px 5px;
+    gap: 1px;
+  }
+  .premium .bar .portrait {
+    width: 30px;
+    height: 30px;
+    border-radius: 11px;
+    margin-right: 5px;
+  }
+  .premium .bar strong {
+    font-size: 13px;
+  }
+  .premium .bar small {
+    font-size: 10px;
+  }
+  .premium .bar button {
+    padding: 7px;
+  }
+  .premium .reactions .addReact {
+    padding: 5px;
+  }
+  .premium .reactions {
+    max-width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .premium .bar .portrait {
+    display: none;
+  }
+  .premium .top.glass {
+    padding: 6px;
+  }
+  .premium .quickActions button {
+    font-size: 10px;
+  }
+  .premium .brand {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lobby,
+  .fz .emojiPanel,
+  .premium .feed .empty {
+    animation: enterLobby 0.35s ease-out both;
+  }
+  .premium .pulse,
+  .gateway .pulse {
+    animation: beacon 3s ease-in-out infinite;
+  }
+  .quickActions button,
+  .lobbyGrid button {
+    transition:
+      transform 0.2s,
+      background 0.2s;
+  }
+  @keyframes enterLobby {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes beacon {
+    50% {
+      box-shadow:
+        0 0 0 6px #60ffce18,
+        0 0 15px #60ffce;
+    }
+  }
+}
