@@ -81,21 +81,9 @@ function readSettings() {
 }
 
 const ShowSettings = createContext<(account?: boolean) => void>(() => {})
-export function AccountButton({ children }: { children: ReactNode }) {
-  const show = useContext(ShowSettings)
-  return (
-    <button
-      type="button"
-      className="openAccount"
-      title="Account settings"
-      aria-label="Account settings"
-      onClick={() => show(true)}
-    >
-      {children}
-    </button>
-  )
+export function useSettings() {
+  return useContext(ShowSettings)
 }
-
 export function SettingsButton() {
   const show = useContext(ShowSettings)
   return (

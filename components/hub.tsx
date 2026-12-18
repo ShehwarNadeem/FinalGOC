@@ -9,7 +9,12 @@ import {
   Copy,
   Gamepad2,
   Star,
-  Command,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Code2,
+  Blocks,
+  ChevronsLeft,
+  ChevronsRight,
   Phone,
   Plus,
   Search,
@@ -41,8 +46,8 @@ import {
 } from './lobby'
 import { target, Reactions, MessageSearch } from './conversation'
 import { Spark } from './spark'
-import { AccountButton, SettingsButton } from './appearance'
-import { InstallButton } from './install'
+import { ProfileMenu, SessionTimer } from './workspace'
+import { Integrations } from './integrations'
 import { sound, stopSound } from '@/lib/sound'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
@@ -79,6 +84,62 @@ export function Hub({ me }: { me: Person }) {
   const [offline, disconnect] = useState(false),
     [loaded, ready] = useState(false)
   const [overlay, display] = useState<'activity' | 'jump' | null>(null)
+  const [dev, setDev] = useState(false)
+  const [sidebar, setSidebar] = useState('normalRail')
+  const [mobile, setMobile] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [tools, setTools] = useState(false)
+  const prefKey = 'fuzion-space-' + me.id
+  useEffect(() => {
+    const screen = matchMedia('(max-width:760px)')
+    function resize() {
+      setMobile(screen.matches)
+      setDrawer(false)
+    }
+    resize()
+    screen.addEventListener('change', resize)
+    try {
+      setDev(localStorage.getItem(prefKey) === 'dev')
+      const width = localStorage.getItem(prefKey + '-rail')
+      if (width === 'hiddenRail' || width === 'wideRail') setSidebar(width)
+    } catch {}
+    return () => screen.removeEventListener('change', resize)
+  }, [prefKey])
+  function changeMode(value: boolean) {
+    if (dev === value) return
+    sound('switch')
+    setDev(value)
+    setTools(false)
+    setDrawer(false)
+    try {
+      localStorage.setItem(prefKey, value ? 'dev' : 'gamer')
+    } catch {}
+  }
+  function rail(value: string) {
+    setSidebar(value)
+    try {
+      localStorage.setItem(prefKey + '-rail', value)
+    } catch {}
+  }
+  function toggleRail() {
+    if (mobile) {
+      setTools(false)
+      setDrawer(!drawer)
+    } else rail(sidebar === 'hiddenRail' ? 'normalRail' : 'hiddenRail')
+  }
+  useEffect(() => {
+    function dismiss(e: KeyboardEvent) {
+      if (
+        e.key === 'Escape' &&
+        !document.querySelector('[role="dialog"],[role="menu"]')
+      ) {
+        setDrawer(false)
+        setTools(false)
+      }
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [])
   const [pins, setPins] = useState<string[]>([])
   const pinKey = 'fuzion-pins-' + me.id
   const firstId = useRef<number>()
@@ -245,6 +306,8 @@ export function Hub({ me }: { me: Person }) {
   function pick(t: Thread | null) {
     sound(t ? 'open' : 'close')
     display(null)
+    setDrawer(false)
+    if (!t || matchMedia('(max-width:1100px)').matches) setTools(false)
     firstId.current = undefined
     cursor.current = undefined
     seq.current++
@@ -354,13 +417,55 @@ export function Hub({ me }: { me: Person }) {
   const count = data.incoming.length
   const add = () => show(groups ? 'create' : 'request')
   return (
-    <main className={'fz premium' + (thread ? ' selected' : '')}>
+    <main
+      className={[
+        'fz premium workspace',
+        dev ? 'developer' : 'gamer',
+        thread ? 'selected' : '',
+        sidebar,
+        drawer ? 'drawer' : '',
+        dev && tools ? 'docked' : '',
+      ].join(' ')}
+    >
       <header className="top glass">
-        <button className="brand" onClick={() => switchTab(false)}>
-          <Image src="/fuzion.svg" width={42} height={42} alt="" />
-          FuZion
-        </button>
-        <nav>
+        <div className="identity">
+          <button
+            className="railToggle"
+            aria-controls="contacts"
+            aria-expanded={mobile ? drawer : sidebar !== 'hiddenRail'}
+            aria-label={
+              (mobile ? drawer : sidebar !== 'hiddenRail')
+                ? 'Hide sidebar'
+                : 'Show sidebar'
+            }
+            onClick={toggleRail}
+          >
+            {(mobile ? drawer : sidebar !== 'hiddenRail') ? (
+              <PanelLeftClose />
+            ) : (
+              <PanelLeftOpen />
+            )}
+          </button>
+          <button className="brand" onClick={() => switchTab(false)}>
+            <Image src="/fuzion.svg" width={36} height={36} alt="" />
+            <span>FuZion</span>
+          </button>
+          <div role="group" aria-label="Workspace mode" className="modeSwitch">
+            {[false, true].map((value) => (
+              <button
+                key={String(value)}
+                aria-label={value ? 'Developer mode' : 'Gamer mode'}
+                title={value ? 'Developer mode' : 'Gamer mode'}
+                aria-pressed={dev === value}
+                onClick={() => changeMode(value)}
+              >
+                {value ? <Code2 /> : <Gamepad2 />}
+                <span>{value ? 'Developer' : 'Gamer'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <nav aria-label="Workspace">
           {[false, true].map((g) => (
             <button
               key={String(g)}
@@ -371,6 +476,18 @@ export function Hub({ me }: { me: Person }) {
               {g ? 'Communities' : 'Friends'}
             </button>
           ))}
+          {dev && (
+            <button
+              aria-pressed={tools}
+              onClick={() => {
+                setDrawer(false)
+                setTools(!tools)
+              }}
+            >
+              <Blocks />
+              Integrations
+            </button>
+          )}
         </nav>
         <div className="tools">
           <button
@@ -379,12 +496,11 @@ export function Hub({ me }: { me: Person }) {
             title="Jump to a chat"
             onClick={() => display('jump')}
           >
-            <Command />
+            <Search />
             <span>Jump to</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <InstallButton compact />
-          <SettingsButton />
+          <SessionTimer dev={dev} />
           <button
             className="inbox"
             aria-label="Friend requests"
@@ -394,26 +510,36 @@ export function Hub({ me }: { me: Person }) {
             <Inbox />
             {count > 0 && <b>{count}</b>}
           </button>
-          <AccountButton>
-            <Avatar p={{ ...me, imageUrl: user?.imageUrl || me.imageUrl }} />
-          </AccountButton>
+          <ProfileMenu
+            me={{
+              ...me,
+              imageUrl: user?.imageUrl || me.imageUrl,
+              username: user?.username,
+            }}
+            activity={() => display('activity')}
+            copy={() => copy(handle)}
+            dev={dev}
+          />
         </div>
       </header>
       <div className="work">
-        <aside className="glass">
-          <button className="playerCard" onClick={() => display('activity')}>
-            <Avatar p={me} />
-            <span className="playerLabel">
-              <strong>{me.name}</strong>
-              <small>
-                <Gamepad2 size={14} />
-                {data.activity || 'Set game activity'}
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
+        <aside className="glass" id="contacts" aria-label="Conversations">
           <div className="line">
             <h2>{groups ? 'Communities' : 'Messages'}</h2>
+            <button
+              className="resizeRail"
+              aria-label={
+                sidebar === 'wideRail' ? 'Narrow sidebar' : 'Expand sidebar'
+              }
+              title={
+                sidebar === 'wideRail' ? 'Narrow sidebar' : 'Expand sidebar'
+              }
+              onClick={() =>
+                rail(sidebar === 'wideRail' ? 'normalRail' : 'wideRail')
+              }
+            >
+              {sidebar === 'wideRail' ? <ChevronsLeft /> : <ChevronsRight />}
+            </button>
             <button
               className="sq"
               title={groups ? 'Create community' : 'Add friend'}
@@ -449,6 +575,11 @@ export function Hub({ me }: { me: Person }) {
                 className="row"
                 onClick={() => {
                   if (thread?.id !== t.id) pick(t)
+                  else {
+                    setDrawer(false)
+                    if (matchMedia('(max-width:1100px)').matches)
+                      setTools(false)
+                  }
                 }}
               >
                 <ThreadLabel item={t} />
@@ -470,6 +601,13 @@ export function Hub({ me }: { me: Person }) {
               </p>
             )}
           </div>
+          <button className="sideActivity" onClick={() => display('activity')}>
+            {dev ? <Code2 /> : <Gamepad2 />}
+            <span>
+              {data.activity || (dev ? 'Set work status' : 'Set game activity')}
+            </span>
+            <ChevronRight />
+          </button>
           <div className="actions">
             <button className="primary" onClick={add}>
               {groups ? <Plus /> : <UserPlus />}
@@ -506,6 +644,8 @@ export function Hub({ me }: { me: Person }) {
             />
           ) : (
             <Lobby
+              dev={dev}
+              integrations={() => setTools(true)}
               data={data}
               me={{ ...me, username: user?.username }}
               groups={groups}
@@ -519,9 +659,22 @@ export function Hub({ me }: { me: Person }) {
             />
           )}
         </section>
+        {dev && (
+          <Integrations
+            key={me.id}
+            id={me.id}
+            open={tools}
+            close={() => setTools(false)}
+          />
+        )}
       </div>
       {overlay === 'activity' && (
-        <ActivityEditor data={data} close={() => display(null)} sync={sync} />
+        <ActivityEditor
+          dev={dev}
+          data={data}
+          close={() => display(null)}
+          sync={sync}
+        />
       )}
       {overlay === 'jump' && (
         <Switcher

@@ -162,8 +162,8 @@
 main.fz.premium {
   --rule: 1px solid color-mix(in srgb, var(--haze) 11%, transparent);
   --soft: color-mix(in srgb, var(--haze) 5%, transparent);
-  padding: clamp(12px, 1.45vw, 26px);
-  gap: 16px;
+  padding: 0;
+  gap: 0;
   background:
     radial-gradient(
       ellipse at 0 0,
@@ -176,21 +176,6 @@ main.fz.premium {
       transparent 52%
     ),
     var(--sky);
-}
-.premium .top,
-.premium .work {
-  width: 100%;
-  max-width: 1740px;
-  margin: 0 auto;
-}
-.premium .glass {
-  border-radius: 22px;
-  border: var(--rule);
-}
-.premium .top.glass {
-  padding: 9px 19px;
-  grid-template-columns: minmax(170px, 1fr) auto minmax(270px, 1fr);
-  border-radius: 19px;
 }
 .premium .brand {
   font-size: 27px;
@@ -239,27 +224,9 @@ main.fz.premium {
   border: var(--rule);
   border-radius: 5px;
 }
-.premium .work {
-  gap: 16px;
-  grid-template-columns: clamp(285px, 24vw, 350px) minmax(0, 1fr);
-}
 .premium aside {
   padding: 16px;
   gap: 13px;
-}
-.premium .playerCard {
-  justify-content: flex-start;
-  text-align: left;
-  gap: 12px;
-  padding: 9px 8px 16px;
-  border-radius: 0;
-  border-bottom: var(--rule);
-}
-.premium .playerCard .portrait {
-  box-shadow:
-    0 0 0 2px var(--panel),
-    0 0 0 3px var(--tint);
-  border-radius: 50%;
 }
 .premium .line {
   margin: 2px 4px;
@@ -317,7 +284,6 @@ main.fz.premium {
   vertical-align: -2px;
   color: var(--ice);
 }
-.premium .playerCard > svg,
 .premium .row > svg {
   color: var(--sub);
 }
@@ -675,58 +641,6 @@ main.fz.premium {
   }
 }
 @media (max-width: 760px) {
-  main.fz.premium {
-    gap: 9px;
-    padding: 9px;
-  }
-  .premium .top.glass {
-    grid-template-columns: 1fr auto;
-    padding: 8px 12px;
-    gap: 6px;
-  }
-  .premium .brand {
-    font-size: 22px;
-  }
-  .premium .brand img {
-    width: 32px;
-  }
-  .premium .top .tools {
-    gap: 0;
-  }
-  .premium .top .tools > button {
-    padding: 8px;
-  }
-  .premium .top nav {
-    justify-self: stretch;
-  }
-  .premium .top nav button {
-    padding: 8px 4px;
-  }
-  .premium:not(.selected) .work {
-    flex-direction: column;
-    overflow: auto;
-    gap: 10px;
-  }
-  .premium:not(.selected) .stage {
-    display: flex;
-    order: -1;
-    flex: none;
-  }
-  .premium:not(.selected) aside {
-    flex: none;
-  }
-  .premium:not(.selected) aside .rows {
-    flex: auto;
-    overflow: visible;
-  }
-  .premium:not(.selected) aside :is(.playerCard, .actions, .requests) {
-    display: none;
-  }
-  .premium:not(.selected) .lobby {
-    overflow: visible;
-    padding: 10px;
-    gap: 12px;
-  }
   .premium .horizon {
     min-height: 192px;
     padding: 16px;
@@ -758,9 +672,6 @@ main.fz.premium {
     padding: 9px 2px;
     border-radius: 12px;
     font-size: 11px;
-  }
-  .premium .activityList {
-    display: none;
   }
   .premium .lobby h3 {
     font-size: 17px;

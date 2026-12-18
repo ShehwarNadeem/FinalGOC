@@ -5,9 +5,26 @@ to send a request. Once accepted, friends can chat, send Spark stickers,
 make audio and video calls, and share a screen. Communities are optional.
 Create one and share its invite code to bring people into the general chat.
 
-Open Settings → Account to manage your profile and security. Select Install
+Open your profile menu → Account & security to manage your profile and security. Select Install
 FuZion in Preferences or on the sign-in screen to add the web app to your
 phone. Messages and calls require an internet connection.
+
+## Modes
+
+Select the gamepad or code icon in the header. Both modes share your chats,
+friends and communities. FuZion remembers the mode and sidebar width for your
+account in this browser. Click the timer for a break reminder.
+
+Developer mode includes an Integrations panel.
+
+- Open a local project in VS Code or a GitHub repository in the browser editor.
+- Paste a public Spotify track, album or playlist link into the player.
+- Format JSON locally and pin HTTPS shortcuts to your developer tools.
+- Chat directly with a compatible model. Enter the full endpoint ending in
+  `/chat/completions`, model name and an optional temporary key. Use a trusted
+  HTTPS endpoint or loopback service that allows requests from this site's origin.
+  The AI receives the AI conversation only. Disconnecting or switching to Gamer
+  clears the key and AI history. Minimizing the panel keeps the session active.
 
 ## Player lobby
 

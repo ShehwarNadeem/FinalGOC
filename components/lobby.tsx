@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
+  Code2,
+  Blocks,
+  Terminal,
   Check,
   ChevronRight,
   Copy,
@@ -63,6 +66,8 @@ export function ThreadLabel({ item }: { item: Thread }) {
 }
 
 type LobbyProps = {
+  dev: boolean
+  integrations: () => void
   data: Snapshot
   me: Person
   groups: boolean
@@ -75,6 +80,8 @@ type LobbyProps = {
   pinIds: string[]
 }
 export function Lobby({
+  dev,
+  integrations,
   data,
   me,
   groups,
@@ -86,6 +93,7 @@ export function Lobby({
   copy,
   pinIds,
 }: LobbyProps) {
+  const [view, selectView] = useState('Recent')
   const active = data.friends.filter((t) => t.activity)
   const recent = [...data.friends, ...data.communities]
     .filter((t) => t.latest)
@@ -93,43 +101,94 @@ export function Lobby({
   const pinned = [...data.friends, ...data.communities].filter((t) =>
     pinIds.includes(t.id),
   )
-  const rooms = groups ? data.communities : active.length ? active : recent
+  const rooms = groups
+    ? data.communities
+    : view === 'Active'
+      ? active
+      : view === 'Friends'
+        ? data.friends
+        : recent.length
+          ? recent
+          : data.friends
   const title = groups
     ? 'Your communities'
-    : active.length
-      ? 'Squad activity'
-      : 'Recent conversations'
+    : view === 'Active'
+      ? dev
+        ? 'Friend activity'
+        : 'Squad activity'
+      : view === 'Friends' || !recent.length
+        ? 'Your friends'
+        : 'Recent chats'
   return (
     <div className="lobby">
       <div className="horizon">
         <div className="heroCopy">
           <div className="eyebrow">
             <span className="pulse" />
-            {groups ? 'Community hub' : 'Player lobby'}
+            {dev ? (
+              <>
+                <Terminal /> Workspace
+              </>
+            ) : groups ? (
+              'Community hub'
+            ) : (
+              'Player lobby'
+            )}
           </div>
           <h1>
             {groups ? (
-              'Squad up.'
+              dev ? (
+                'Communities'
+              ) : (
+                'Squad up.'
+              )
             ) : (
               <>
-                Hey, <span>{me.name.split(' ')[0]}</span>
+                {dev ? 'Welcome,' : 'Hey, '}{' '}
+                <span>{me.name.split(' ')[0]}</span>
               </>
             )}
           </h1>
           <p>
             {groups
-              ? 'Create a home for your squad or join with an invite code.'
-              : data.activity || 'Tell your friends what you’re playing.'}
+              ? dev
+                ? 'Bring your team together.'
+                : 'Create a home for your squad or join with an invite code.'
+              : data.activity ||
+                (dev
+                  ? 'Share what you’re working on.'
+                  : 'What are you playing today?')}
           </p>
-          <button className="primary" onClick={groups ? add : edit}>
-            {groups ? <Plus /> : <Gamepad2 />}
-            {groups
-              ? 'Create community'
-              : data.activity
-                ? 'Edit activity'
-                : 'Set activity'}
-          </button>
+          <div className="heroButtons">
+            <button className="primary" onClick={groups ? add : edit}>
+              {groups ? <Plus /> : dev ? <Code2 /> : <Gamepad2 />}
+              {groups
+                ? 'Create community'
+                : dev
+                  ? data.activity
+                    ? 'Edit status'
+                    : 'Set status'
+                  : data.activity
+                    ? 'Edit activity'
+                    : 'Set activity'}
+            </button>
+            {dev && (
+              <button onClick={integrations}>
+                <Blocks />
+                Integrations
+              </button>
+            )}
+          </div>
         </div>
+        {!dev && (
+          <div className="stardust" aria-hidden>
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
       </div>
       <div className="quickActions">
         <button onClick={groups ? join : add}>
@@ -172,11 +231,34 @@ export function Lobby({
         </section>
       )}
       <section className="activityList">
-        <h3>
-          {groups ? <Orbit /> : active.length ? <Zap /> : <MessageCircle />}
-          {title}
-        </h3>
-        {rooms.length ? (
+        <div className="listHead">
+          <h3>
+            {groups ? (
+              <Orbit />
+            ) : view === 'Active' ? (
+              <Zap />
+            ) : (
+              <MessageCircle />
+            )}
+            {title}
+          </h3>
+          {!groups && (
+            <div className="filterChats">
+              {['Recent', 'Friends', 'Active'].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => selectView(v)}
+                  aria-pressed={v === view}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {!groups && view === 'Active' && !active.length ? (
+          <p className="quiet">No friends are sharing an activity right now.</p>
+        ) : rooms.length ? (
           <div className="lobbyGrid">
             {rooms.map((t) => (
               <button key={t.id} onClick={() => pick(t)}>
@@ -216,17 +298,22 @@ const modes = [
   'Taking a break',
 ]
 export function ActivityEditor({
+  dev,
   data,
   close,
   sync,
 }: {
+  dev: boolean
   data: Snapshot
   close: () => void
   sync: () => Promise<void>
 }) {
   const [prev, ...parts] = data.activity?.split(' · ') || []
   const game = parts.join(' · ')
-  const [mode, choose] = useState(prev || modes[0])
+  const choices = dev
+    ? ['Coding', 'Pairing', 'In review', 'Taking a break']
+    : modes
+  const [mode, choose] = useState(choices.includes(prev) ? prev : choices[0])
   const [title, type] = useState(game)
   const [hours, setHours] = useState(4)
   const [busy, wait] = useState(false)
@@ -255,16 +342,16 @@ export function ActivityEditor({
       }}
     >
       <DialogContent className="fz modal activityEditor">
-        <DialogTitle>Game activity</DialogTitle>
+        <DialogTitle>{dev ? 'Work status' : 'Game activity'}</DialogTitle>
         <DialogDescription>
           Only your friends can see this. Clear it anytime.
         </DialogDescription>
         <div className="modes">
-          {modes.map((m, i) => (
+          {choices.map((m, i) => (
             <button key={m} aria-pressed={mode === m} onClick={() => choose(m)}>
               {
                 [
-                  <Gamepad2 key="g" />,
+                  dev ? <Code2 key="c" /> : <Gamepad2 key="g" />,
                   <Users key="u" />,
                   <Headphones key="h" />,
                   <Timer key="t" />,
@@ -282,11 +369,13 @@ export function ActivityEditor({
           }}
         >
           <label>
-            Game or note (optional)
+            {dev ? 'Project' : 'Game'} or note (optional)
             <input
               maxLength={32}
               value={title}
-              placeholder="What are you playing?"
+              placeholder={
+                dev ? 'What are you building?' : 'What are you playing?'
+              }
               onChange={(e) => type(e.target.value)}
             />
           </label>
