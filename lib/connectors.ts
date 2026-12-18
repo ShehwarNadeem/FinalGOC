@@ -20,6 +20,21 @@ export function projectURL(text: string) {
       .join('/')
   )
 }
+export const editors = ['VS Code', 'Cursor', 'PyCharm', 'Windsurf'] as const
+export function editorLink(path: string, editor: (typeof editors)[number]) {
+  const url = projectURL(path)
+  if (!url || editor === 'VS Code') return url
+  if (!url.startsWith('vscode://file/')) return null
+  if (editor === 'PyCharm') {
+    const name = path.split(/[\\/]/).filter(Boolean).pop()
+    return name
+      ? 'jetbrains://pycharm/navigate/reference?project=' +
+          encodeURIComponent(name) +
+          '&path=.'
+      : null
+  }
+  return url.replace(/^vscode:/, editor === 'Cursor' ? 'cursor:' : 'windsurf:')
+}
 export function spotifyURL(text: string) {
   const match =
     /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(album|playlist|track)\/([0-9a-zA-Z]{22})\/?(?:[?#].*)?$/.exec(

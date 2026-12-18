@@ -1,0 +1,418 @@
+[data-palette='Slate'],
+[data-palette='Aurora'] .workspace.developer {
+  --sky: #101419;
+  --panel: #1b212a;
+  --horizon: #263949;
+  --flare: #5477a7;
+  --accent: #365b8f;
+  --sub: #a3b2c5;
+  --ink: #f2f5fb;
+  --ice: #8fc7ff;
+  --tint: #afcdff;
+  --aura: #25344a;
+}
+[data-palette='Pine'] {
+  --sky: #0f1919;
+  --panel: #192927;
+  --flare: #248571;
+  --accent: #196457;
+  --horizon: #264939;
+  --ice: #84dfbc;
+  --tint: #addcc9;
+  --sub: #a3bab4;
+  --aura: #1c4038;
+}
+[data-palette='Cobalt'] {
+  --sky: #0d1325;
+  --panel: #17203d;
+  --flare: #4c6dea;
+  --accent: #3150c2;
+  --horizon: #183557;
+  --ice: #92e1ff;
+  --tint: #a8beff;
+  --sub: #afbfda;
+  --aura: #243671;
+}
+.workspace.developer .glass,
+.workspace.developer .dock {
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.developer .work aside,
+.developer .work .dock {
+  background: color-mix(in srgb, var(--panel) 70%, var(--sky));
+}
+.workspace.developer
+  :is(
+    .modeSwitch,
+    .modeSwitch button,
+    .quickJump,
+    .filterChats,
+    .filterChats button,
+    .finder,
+    .row,
+    .quickActions button,
+    .compose,
+    .projectLink,
+    .dock input,
+    .dock textarea
+  ) {
+  border-radius: 6px;
+}
+.workspace.developer .work .row[aria-current='true'] {
+  border-left: 2px solid var(--ice);
+  background: var(--wash);
+}
+.workspace.developer .dock {
+  width: clamp(374px, 29vw, 476px);
+}
+.workspace .work aside {
+  overflow-y: auto;
+}
+.workspace .discoverBtn {
+  color: var(--tint);
+  background: var(--soft);
+}
+.discoverBtn svg:last-child {
+  margin-left: auto;
+}
+.field {
+  background: var(--panel);
+  color: var(--ink);
+  border: var(--edge);
+  border-radius: 6px;
+  width: 100%;
+  padding: 10px;
+  font-size: 13px;
+}
+.discovery {
+  display: grid;
+  gap: 10px;
+  max-height: 64dvh;
+  overflow: auto;
+}
+.fz.modal .discovery input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+}
+.discovery button {
+  border-bottom: var(--edge);
+  text-align: left;
+}
+.discovery span,
+.projectItem span,
+.taskRow span,
+.alertCard span,
+.musicStrip div {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+}
+.discovery button b,
+.projectItem b,
+.dock .providers a,
+.dock .setup a {
+  font-size: 12px;
+  color: var(--ice);
+}
+.discovery button svg {
+  color: var(--tint);
+}
+.workspace .dockTabs button {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.workspace .dockTabs [aria-pressed='true'] {
+  color: var(--ice);
+  box-shadow: inset 0 -2px var(--ice);
+  background: var(--soft);
+}
+.workspace .dockBody {
+  padding: 18px;
+}
+.workspace .dockBody > div[hidden],
+.miniMusic [hidden] {
+  display: none;
+}
+.dockBody label {
+  min-width: 0;
+}
+.dockBody :is(button, a) {
+  font-size: 13px;
+}
+.editorGroup {
+  padding: 4px 8px 8px;
+  border-bottom: var(--rule);
+}
+.editorGroup .dockRow strong {
+  font-size: 12px;
+  color: var(--sub);
+  letter-spacing: 0.05em;
+}
+.projectItem,
+.taskRow,
+.launchProject,
+.providers > div,
+.providers a,
+.productForm h3,
+.markerRow,
+.alertCard,
+.musicStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.projectItem,
+.taskRow {
+  border-left: 3px solid var(--ice);
+  background: var(--soft);
+  padding: 9px 6px 9px 12px;
+  margin-top: 5px;
+  border-radius: 5px;
+}
+.projectItem.priority {
+  background: var(--shine);
+  outline: 1px solid var(--ice);
+}
+.launchProject {
+  min-width: 0;
+  flex: 1;
+}
+.projectItem strong,
+.musicStrip :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.launchProject svg,
+.taskRow svg,
+.productForm h3 svg,
+.alertCard svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.workspace :is(.projectItem, .taskRow) button {
+  padding: 5px;
+  color: var(--sub);
+}
+.workspace .projectItem button svg {
+  width: 16px;
+  height: 16px;
+}
+.workspace .dockBody [aria-pressed='true'] {
+  color: var(--ice);
+  background: var(--wash);
+}
+.workspace .projectItem [aria-pressed='true'] {
+  color: #ef769a;
+}
+.markerRow {
+  justify-content: space-between;
+  gap: 4px;
+}
+.workspace .markerRow button {
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+}
+.workspace .markerRow button[aria-pressed='true'] {
+  color: inherit;
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.providers > div {
+  border-bottom: var(--rule);
+  padding: 5px 0;
+  justify-content: space-between;
+}
+.providers a:last-child {
+  width: 78px;
+  justify-content: flex-end;
+}
+.providers svg {
+  width: 13px;
+}
+.providers button {
+  margin-right: auto;
+}
+.dock .setup {
+  background: var(--soft);
+  padding: 12px;
+  border: var(--rule);
+  border-radius: 6px;
+}
+.setup summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.setup p,
+.setup code,
+.setup label {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.setup code {
+  user-select: all;
+  color: var(--ice);
+}
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.workspace .productGrid button {
+  flex-direction: column;
+  font-size: 11px;
+  padding: 12px 2px;
+  gap: 7px;
+  border: var(--rule);
+}
+.productGrid button svg,
+.taskRow > svg,
+.productForm h3 svg {
+  color: var(--ice);
+}
+.productGrid button:nth-child(3n + 1) svg {
+  color: #e99560;
+}
+.productGrid button:nth-child(3n + 2) svg {
+  color: #9d93eb;
+}
+.taskRow span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.alertCard,
+.miniMusic {
+  position: fixed;
+  z-index: 35;
+  box-shadow: 0 12px 45px #0005;
+  border: var(--edge);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 8px;
+}
+.alertCard {
+  right: 14px;
+  top: 94px;
+  width: min(380px, 94vw);
+  border-left: 3px solid var(--ice);
+  overflow-wrap: anywhere;
+}
+.alertCard span {
+  max-height: 35dvh;
+  overflow: auto;
+}
+.miniMusic {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(500px, 96vw);
+  border-color: color-mix(in srgb, #1ed760 38%, var(--panel));
+}
+.miniMusic:not(.expanded) {
+  left: auto;
+  right: 12px;
+  transform: none;
+  width: auto;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.miniMusic button.restore {
+  color: #22c975;
+}
+.musicStrip iframe {
+  border-radius: 9px;
+  min-width: 0;
+  flex: 1;
+}
+.musicStrip div {
+  padding-left: 10px;
+}
+.miniMusic .musicStrip button {
+  padding: 6px;
+}
+.miniMusic .musicStrip button[aria-label='Spotify play'] {
+  background: #1ed760;
+  color: #101820;
+}
+body:has(.miniMusic.expanded) .workspace {
+  padding-bottom: calc(116px + env(safe-area-inset-bottom));
+}
+body:has(.miniMusic:not(.expanded)) .workspace :is(.compose, .dockBody) {
+  margin-right: 58px;
+}
+@media (max-width: 1100px) {
+  .workspace.developer .work .dock {
+    width: auto;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .dockBody {
+    padding: 14px;
+  }
+  .workspace .work aside {
+    overflow-y: auto;
+  }
+  .alertCard {
+    top: 105px;
+  }
+  .miniMusic .musicStrip {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace .dockBody > div:not([hidden]),
+  .alertCard,
+  .musicStrip,
+  .workspace .dock:not([hidden]) {
+    animation: studioIn 0.24s ease-out;
+  }
+  .productGrid button:hover svg,
+  .dockTabs button:hover svg,
+  .discoverBtn:hover svg:first-child,
+  .projectItem:hover .launchProject svg {
+    animation: studioPop 0.36s ease-out;
+  }
+  .productGrid button:nth-child(4):hover svg,
+  .productGrid button:first-child:hover svg,
+  .alertCard > svg {
+    animation: tiltIcon 0.45s ease-in-out 2;
+  }
+  .productGrid button:nth-child(5):hover svg,
+  .productGrid button:nth-child(6):hover svg {
+    animation: liftIcon 0.48s ease-in-out;
+  }
+  @keyframes studioIn {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes studioPop {
+    45% {
+      transform: scale(1.18) rotate(-8deg);
+    }
+  }
+  @keyframes tiltIcon {
+    30% {
+      transform: rotate(14deg);
+    }
+    70% {
+      transform: rotate(-14deg);
+    }
+  }
+  @keyframes liftIcon {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+}

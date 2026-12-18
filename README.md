@@ -17,8 +17,14 @@ account in this browser. Click the timer for a break reminder.
 
 Developer mode includes an Integrations panel.
 
-- Open a local project in VS Code or a GitHub repository in the browser editor.
-- Paste a public Spotify track, album or playlist link into the player.
+- Projects groups shortcuts by editor. Save an absolute folder path under VS Code,
+  Cursor, Windsurf or PyCharm. Local launches require the desktop app and its URL
+  handler. JetBrains Toolbox needs to know the PyCharm project by folder name.
+  VS Code also supports GitHub links. Recent and Most opened count launch clicks.
+- Planner saves notes, alarms, timers, and reminders in this browser. Leave
+  FuZion open for reminders. Browser suspension can delay alerts.
+- Spotify opens a floating mini player. Paste a track, album or playlist link for
+  embedded playback, or link a profile for playback control and track search.
 - Format JSON locally and pin HTTPS shortcuts to your developer tools.
 - Chat directly with a compatible model. Enter the full endpoint ending in
   `/chat/completions`, model name and an optional temporary key. Use a trusted
@@ -26,11 +32,28 @@ Developer mode includes an Integrations panel.
   The AI receives the AI conversation only. Disconnecting or switching to Gamer
   clears the key and AI history. Minimizing the panel keeps the session active.
 
+## Spotify setup
+
+Register FuZion in the [Spotify dashboard](https://developer.spotify.com/dashboard)
+with Web API and Web Playback SDK access and the exact redirect URI
+`https://fuzion-chat.vercel.app/spotify/callback`. Enter the public client ID
+in Integrations → Spotify for personal setup. For a shared installation, set
+`NEXT_PUBLIC_SPOTIFY_CLIENT_ID` at build time. Never enter a client secret.
+Linked playback requires Spotify Premium and Spotify app access. The PKCE flow
+keeps the session in the current tab. Disconnect clears the local credentials.
+
+## Communities
+
+Private communities require an invitation. Choose a public topic during creation
+to list a community in Discover. Anyone signed in can join public rooms and read
+their history. Run `node prisma/communities.mjs` with the database environment
+configured to seed the four developer rooms once on a new installation.
+
 ## Player lobby
 
 - Set a game or squad status for 1, 4 or 12 hours. Only accepted friends can see it.
 - Press Ctrl+K or Cmd+K to find a friend, game or community.
-- Star a chat to pin it in this browser. Unsent drafts stay in the current tab.
+- Use the pin icon to keep a chat handy in this browser. Unsent drafts stay in the current tab.
 - Search the current conversation and react to messages or stickers.
 
 

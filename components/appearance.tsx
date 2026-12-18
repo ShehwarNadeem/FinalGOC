@@ -8,7 +8,6 @@ import {
   Play,
   RotateCcw,
   Settings,
-  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -35,7 +34,17 @@ import {
 } from './ui/dialog'
 
 const storageKey = 'fuzion-appearance-v1'
-const themes = ['Aurora', 'Lagoon', 'Ember', 'Orchid', 'Midnight', 'Daylight']
+const themes = [
+  'Aurora',
+  'Lagoon',
+  'Ember',
+  'Orchid',
+  'Midnight',
+  'Daylight',
+  'Slate',
+  'Pine',
+  'Cobalt',
+]
 const choices = {
   palette: themes,
   wallpaper: ['Glow', 'Stars', 'Grid', 'Plain'],
@@ -250,9 +259,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
           ) : (
             <>
               <div>
-                <DialogTitle>
-                  <Sparkles size={21} /> Make FuZion yours
-                </DialogTitle>
+                <DialogTitle>Make FuZion yours</DialogTitle>
                 <DialogDescription>
                   {saved
                     ? 'Changes save automatically in this browser.'

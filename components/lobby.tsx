@@ -15,7 +15,8 @@ import {
   MessageCircle,
   Orbit,
   Search,
-  Star,
+  Pin,
+  Compass,
   UserPlus,
   Users,
   Zap,
@@ -66,6 +67,7 @@ export function ThreadLabel({ item }: { item: Thread }) {
 }
 
 type LobbyProps = {
+  discover: () => void
   dev: boolean
   integrations: () => void
   data: Snapshot
@@ -80,6 +82,7 @@ type LobbyProps = {
   pinIds: string[]
 }
 export function Lobby({
+  discover,
   dev,
   integrations,
   data,
@@ -206,18 +209,28 @@ export function Lobby({
           </span>
           <ArrowUpRight />
         </button>
-        <button onClick={copy}>
-          <i>
-            <Copy />
-          </i>
-          <span>{me.username ? 'Copy username' : 'Copy my ID'}</span>
-          <ArrowUpRight />
-        </button>
+        {groups || dev ? (
+          <button onClick={discover}>
+            <i>
+              <Compass />
+            </i>
+            <span>Discover</span>
+            <ArrowUpRight />
+          </button>
+        ) : (
+          <button onClick={copy}>
+            <i>
+              <Copy />
+            </i>
+            <span>{me.username ? 'Copy username' : 'Copy my ID'}</span>
+            <ArrowUpRight />
+          </button>
+        )}
       </div>
       {!groups && pinned.length > 0 && (
         <section className="pinnedList">
           <h3>
-            <Star />
+            <Pin />
             Pinned
           </h3>
           <div>

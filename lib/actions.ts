@@ -1,11 +1,12 @@
 import { db } from './db'
-import { emojis, stickers, type Reaction } from './social'
+import { topics, emojis, stickers, type Reaction } from './social'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { randomUUID } from 'crypto'
 
 const input = z.object({
   op: z.string(),
+  topic: z.enum(topics).optional(),
   clientId: z.string().uuid().optional(),
   duration: z.union([z.literal(1), z.literal(4), z.literal(12)]).optional(),
   messageId: z.number().int().positive().optional(),
@@ -88,12 +89,38 @@ export async function runAction(
       return fail('You already have a request from this person.')
     return ok()
   }
+  if (op === 'discover') {
+    return ok(
+      await db.server.findMany({
+        where: {
+          topic: parsed.data.topic ?? { not: null },
+          ...(text
+            ? {
+                name: {
+                  contains: text.replace(/[\\%_]/g, '\\$&'),
+                  mode: 'insensitive',
+                },
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          topic: true,
+          _count: { select: { members: true } },
+        },
+        orderBy: [{ members: { _count: 'desc' } }, { name: 'asc' }],
+        take: 50,
+      }),
+    )
+  }
   if (op === 'create' && text && text.length <= 48) {
     return ok(
       await db.server.create({
         data: {
           profileId: me,
           name: text,
+          topic: parsed.data.topic,
           imageUrl: parsed.data.icon || '',
           inviteCode: randomUUID(),
           members: { create: { profileId: me, role: 'ADMIN' } },
@@ -103,9 +130,12 @@ export async function runAction(
       }),
     )
   }
-  if (op === 'join' && text) {
+  if ((op === 'join' && text) || (op === 'joinPublic' && community)) {
     const room = await db.server.findFirst({
-      where: { inviteCode: text },
+      where:
+        op === 'joinPublic'
+          ? { id: community, topic: { not: null } }
+          : { inviteCode: text },
       select: { id: true },
     })
     if (!room) return fail('Invalid community invite code.')
@@ -319,6 +349,7 @@ export async function runAction(
         select: {
           ...person,
           inviteCode: true,
+          topic: true,
           messages: latest,
           _count: { select: { members: true } },
         },

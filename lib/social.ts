@@ -1,3 +1,11 @@
+export const topics = [
+  'Web development',
+  'AI & data',
+  'Open source',
+  'Game development',
+  'Gaming',
+  'Social',
+] as const
 export const stickers = ['Hello', 'Love', 'GG', 'LOL', 'Wow', 'Chill'] as const
 export const emojis = ['🔥', '💜', '😂', '🎮', '🫡', '⚡'] as const
 export type Reaction = {
@@ -20,6 +28,7 @@ export type Thread = Person &
   Activity & {
     preview?: string
     members?: number
+    topic?: string | null
     community?: boolean
     inviteCode?: string
     latest?: number

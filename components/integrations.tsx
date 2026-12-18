@@ -3,36 +3,48 @@
 import { useState, useEffect, useRef } from 'react'
 import {
   Blocks,
-  Code2,
+  Folder,
+  CalendarClock,
   Headphones,
   Braces,
   Bot,
   X,
   ExternalLink,
-  Play,
   Send,
   Trash2,
   ChevronLeft,
 } from 'lucide-react'
-import { toolURL, projectURL, spotifyURL, aiURL } from '@/lib/connectors'
+import { Projects } from './projects'
+import { Planner } from './planner'
+import { SpotifyPanel } from './spotify'
+import { sound } from '@/lib/sound'
+import { toolURL, aiURL } from '@/lib/connectors'
 
 const tabs = [
-  ['VS Code', Code2],
+  ['Projects', Folder],
   ['Spotify', Headphones],
   ['Tools', Braces],
   ['AI chat', Bot],
+  ['Planner', CalendarClock],
 ] as const
 export function Integrations({
   open,
   id,
   close,
+  dev,
 }: {
   open: boolean
   id: string
+  dev: boolean
   close: () => void
 }) {
   const [tab, select] = useState(0)
-  const [visited, mark] = useState([0])
+  useEffect(() => {
+    if (location.search.includes('spotify=return')) {
+      select(1)
+      history.replaceState(null, '', '/')
+    }
+  }, [])
   const key = 'fuzion-' + id + '-'
   return (
     <section
@@ -52,9 +64,13 @@ export function Integrations({
           <button
             key={label}
             aria-pressed={tab === i}
-            onClick={() => {
+            onClick={(e) => {
+              e.currentTarget
+                .closest('.dock')
+                ?.querySelector('.dockBody')
+                ?.scrollTo?.(0, 0)
               select(i)
-              if (!visited.includes(i)) mark([...visited, i])
+              sound('switch')
             }}
           >
             <Icon />
@@ -64,135 +80,60 @@ export function Integrations({
       </div>
       <div className="dockBody">
         <div hidden={tab !== 0}>
-          <Connection storage={key + 'editor'} />
+          <Projects storage={key} />
         </div>
         <div hidden={tab !== 1}>
-          {visited.includes(1) && <Connection music storage={key + 'music'} />}
+          <SpotifyPanel storage={key} />
         </div>
         <div hidden={tab !== 2}>
           <JsonTools />
           <ToolLinks storage={key + 'shortcuts'} />
         </div>
-        <div hidden={tab !== 3}>
-          <AIChat />
-        </div>
+        <div hidden={tab !== 3}>{dev && <AIChat />}</div>
+        <Planner storage={key + 'planner'} visible={tab === 4} />
       </div>
     </section>
   )
 }
 
-// Store only the selected project or a canonical public Spotify embed URL.
-function Connection({
-  music = false,
-  storage,
-}: {
-  music?: boolean
-  storage: string
-}) {
-  const [value, input] = useState('')
-  const [saved, setSaved] = useState('')
-  const [error, warn] = useState('')
-  const parse = music ? spotifyURL : projectURL
-  useEffect(() => {
-    try {
-      const last = localStorage.getItem(storage) || ''
-      if (last && parse(last)) {
-        input(last)
-        setSaved(last)
-      }
-    } catch {}
-  }, [storage, music, parse])
-  function save(raw: string) {
-    const clean = raw.trim()
-    if (clean && !parse(clean)) {
-      warn(
-        music
-          ? 'Use an open.spotify.com track, album or playlist link.'
-          : 'Use an absolute local path or a GitHub repository URL.',
-      )
-      return
-    }
-    const next = music && clean ? parse(clean)!.replace('/embed/', '/') : clean
-    input(next)
-    setSaved(next)
-    warn('')
-    try {
-      if (next) localStorage.setItem(storage, next)
-      else localStorage.removeItem(storage)
-    } catch {
-      warn('Browser storage unavailable. Changes last until reload.')
-    }
-  }
-  const url = saved ? parse(saved) : null
-  return (
-    <>
-      <h3>{music ? 'Spotify player' : 'Open a project'}</h3>
-      <p>
-        {music
-          ? 'Paste a public track, album or playlist link to load Spotify here. Minimize this panel to keep the player open.'
-          : 'Open a local folder in VS Code or a GitHub repository in the browser editor.'}
-      </p>
-      {url &&
-        (music ? (
-          <iframe
-            src={url}
-            title="Spotify player"
-            width="100%"
-            height="352"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <a
-            className="projectLink"
-            href={url}
-            target={url.startsWith('https') ? '_blank' : undefined}
-            rel="noopener noreferrer"
-          >
-            <Code2 />
-            <span>{saved}</span>
-            <ExternalLink />
-          </a>
-        ))}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (value.trim()) save(value)
-        }}
-      >
-        <label>
-          {music ? 'Spotify link' : 'Folder path or GitHub URL'}
-          <input
-            required
-            value={value}
-            onChange={(e) => input(e.target.value)}
-            placeholder={
-              music ? 'https://open.spotify.com/…' : 'C:\\Projects\\FuZion'
-            }
-            spellCheck={false}
-          />
-        </label>
-        <button className="primary" disabled={!value.trim()}>
-          {music ? <Play /> : <Code2 />}
-          {music ? 'Load player' : 'Save project'}
-        </button>
-        {saved && (
-          <button type="button" onClick={() => save('')}>
-            {music ? 'Remove player' : 'Forget project'}
-          </button>
-        )}
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <small>
-        {music
-          ? 'Spotify controls playback availability.'
-          : 'Select the saved project above to launch it. Local paths require the desktop app.'}{' '}
-        Saved in this browser.
-      </small>
-    </>
-  )
-}
-
+const providers = [
+  [
+    'ChatGPT',
+    'https://chatgpt.com',
+    'https://platform.openai.com/api-keys',
+    'https://api.openai.com/v1/chat/completions',
+  ],
+  [
+    'Claude',
+    'https://claude.ai',
+    'https://console.anthropic.com/settings/keys',
+    'https://api.anthropic.com/v1/chat/completions',
+  ],
+  [
+    'Perplexity',
+    'https://www.perplexity.ai',
+    'https://www.perplexity.ai/account/api/keys',
+    'https://api.perplexity.ai/chat/completions',
+  ],
+  [
+    'Gemini',
+    'https://gemini.google.com',
+    'https://aistudio.google.com/apikey',
+    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+  ],
+  [
+    'Ollama',
+    'https://ollama.com',
+    'https://ollama.com/download',
+    'http://localhost:11434/v1/chat/completions',
+  ],
+  [
+    'LM Studio',
+    'https://lmstudio.ai',
+    'https://lmstudio.ai/docs',
+    'http://localhost:1234/v1/chat/completions',
+  ],
+]
 function ToolLinks({ storage }: { storage: string }) {
   const [links, update] = useState<string[]>([])
   const [value, input] = useState('')
@@ -385,7 +326,37 @@ function AIChat() {
   if (!url)
     return (
       <>
-        <h3>Bring your own AI</h3>
+        <h3>Connect your AI</h3>
+        <div className="providers">
+          {providers.map(([name, link, keys, base]) => (
+            <div key={name}>
+              <button
+                aria-pressed={endpoint === base}
+                onClick={() => {
+                  setEndpoint(base)
+                  setToken('')
+                  setModel('')
+                  warn('')
+                  sound('switch')
+                }}
+              >
+                {name}
+              </button>
+              <a href={link} target="_blank" rel="noreferrer">
+                Open
+              </a>
+              <a href={keys} target="_blank" rel="noreferrer">
+                {base.startsWith('http:') ? 'Setup' : 'API keys'}
+                <ExternalLink />
+              </a>
+            </div>
+          ))}
+        </div>
+        <small>
+          Select a provider to fill the endpoint. Enter your model ID below.
+          Browser access depends on the provider. Local models must allow this
+          site’s origin.
+        </small>
         <p>
           Use a trusted Chat Completions endpoint that allows browser requests
           from FuZion.
@@ -411,7 +382,10 @@ function AIChat() {
               type="url"
               placeholder="https://host/v1/chat/completions"
               value={endpoint}
-              onChange={(e) => setEndpoint(e.target.value)}
+              onChange={(e) => {
+                setEndpoint(e.target.value)
+                setToken('')
+              }}
             />
           </label>
           <label>

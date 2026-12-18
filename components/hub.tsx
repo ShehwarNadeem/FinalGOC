@@ -8,7 +8,8 @@ import {
   ChevronRight,
   Copy,
   Gamepad2,
-  Star,
+  Pin,
+  Compass,
   PanelLeftClose,
   PanelLeftOpen,
   Code2,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react'
 import {
   api,
+  topics,
   stickers,
   Person,
   Thread,
@@ -47,13 +49,15 @@ import {
 import { target, Reactions, MessageSearch } from './conversation'
 import { Spark } from './spark'
 import { ProfileMenu, SessionTimer } from './workspace'
+import { Discovery } from './discovery'
 import { Integrations } from './integrations'
 import { sound, stopSound } from '@/lib/sound'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
-type Panel = 'request' | 'create' | 'join' | 'requests' | 'invite'
+type Panel = 'discover' | 'request' | 'create' | 'join' | 'requests' | 'invite'
 const titles = {
+  discover: 'Discover communities',
   request: 'Add friend',
   create: 'Create community',
   join: 'Join community',
@@ -99,7 +103,12 @@ export function Hub({ me }: { me: Person }) {
     resize()
     screen.addEventListener('change', resize)
     try {
-      setDev(localStorage.getItem(prefKey) === 'dev')
+      const returning =
+        location.search.includes('spotify=return') ||
+        sessionStorage.getItem('spotify-returning') === 'yes'
+      sessionStorage.removeItem('spotify-returning')
+      setDev(returning || localStorage.getItem(prefKey) === 'dev')
+      if (returning) setTools(true)
       const width = localStorage.getItem(prefKey + '-rail')
       if (width === 'hiddenRail' || width === 'wideRail') setSidebar(width)
     } catch {}
@@ -122,6 +131,7 @@ export function Hub({ me }: { me: Person }) {
     } catch {}
   }
   function toggleRail() {
+    sound('switch')
     if (mobile) {
       setTools(false)
       setDrawer(!drawer)
@@ -358,7 +368,11 @@ export function Hub({ me }: { me: Person }) {
         return warn('Choose a valid photo.')
       }
     }
-    await act(op, { text: form.get('text'), icon })
+    await act(op, {
+      text: form.get('text'),
+      icon,
+      topic: form.get('topic') || undefined,
+    })
   }
   async function act(op: string, params: object) {
     wait(true)
@@ -557,6 +571,16 @@ export function Hub({ me }: { me: Person }) {
               placeholder={groups ? 'Find a community' : 'Find a friend'}
             />
           </label>
+          {(groups || dev) && (
+            <button
+              className="requests discoverBtn"
+              onClick={() => show('discover')}
+            >
+              <Compass />
+              Discover communities
+              <ChevronRight />
+            </button>
+          )}
           {!groups && (
             <button className="requests" onClick={() => show('requests')}>
               <UserPlus />
@@ -587,7 +611,7 @@ export function Hub({ me }: { me: Person }) {
                   <span aria-label="New message" className="unread" />
                 )}
                 {pins.includes(t.id) && (
-                  <Star className="pinnedStar" fill="currentColor" />
+                  <Pin className="pinnedStar" fill="currentColor" />
                 )}
               </button>
             ))}
@@ -644,6 +668,7 @@ export function Hub({ me }: { me: Person }) {
             />
           ) : (
             <Lobby
+              discover={() => show('discover')}
               dev={dev}
               integrations={() => setTools(true)}
               data={data}
@@ -659,14 +684,13 @@ export function Hub({ me }: { me: Person }) {
             />
           )}
         </section>
-        {dev && (
-          <Integrations
-            key={me.id}
-            id={me.id}
-            open={tools}
-            close={() => setTools(false)}
-          />
-        )}
+        <Integrations
+          dev={dev}
+          key={me.id}
+          id={me.id}
+          open={dev && tools}
+          close={() => setTools(false)}
+        />
       </div>
       {overlay === 'activity' && (
         <ActivityEditor
@@ -706,7 +730,18 @@ export function Hub({ me }: { me: Person }) {
           {panel && (
             <>
               <DialogTitle>{titles[panel]}</DialogTitle>
-              {panel === 'requests' ? (
+              {panel === 'discover' ? (
+                <Discovery
+                  dev={dev}
+                  rooms={data.communities}
+                  enter={(room) => {
+                    show(null)
+                    pick(room)
+                  }}
+                  busy={busy}
+                  join={(community) => act('joinPublic', { community })}
+                />
+              ) : panel === 'requests' ? (
                 <div className="rows">
                   {!count && !data.outgoing.length && (
                     <p>No pending requests.</p>
@@ -773,6 +808,23 @@ export function Hub({ me }: { me: Person }) {
                       maxLength={panel === 'create' ? 48 : 254}
                     />
                   </label>
+                  {panel === 'create' && (
+                    <label>
+                      Visibility
+                      <select className="field" name="topic">
+                        <option value="">Private · invite only</option>
+                        {topics.map((t) => (
+                          <option key={t} value={t}>
+                            Public · {t}
+                          </option>
+                        ))}
+                      </select>
+                      <small>
+                        Anyone signed in can discover and join public
+                        communities and read their history.
+                      </small>
+                    </label>
+                  )}
                   {panel === 'create' && (
                     <label>
                       Community icon (optional)
@@ -997,7 +1049,7 @@ function Chat({
           aria-pressed={pinnedChat}
           onClick={pin}
         >
-          <Star fill={pinnedChat ? 'currentColor' : 'none'} />
+          <Pin fill={pinnedChat ? 'currentColor' : 'none'} />
         </button>
         {thread.community ? (
           <button onClick={invite}>

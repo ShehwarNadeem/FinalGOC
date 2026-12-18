@@ -12,6 +12,8 @@ type Group = 'interface' | 'alerts' | 'calls'
 function group(cue: Cue): Group {
   switch (cue) {
     case 'message':
+    case 'reminder':
+    case 'hydrate':
     case 'friend':
       return 'alerts'
     case 'ring':
