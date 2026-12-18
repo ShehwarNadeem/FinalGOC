@@ -2,6 +2,8 @@ import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
 
 import './fuzion.css'
+import './appearance.css'
+import { AppearanceProvider } from '@/components/appearance'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
@@ -29,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             enableSystem
             storageKey="fuzion-theme"
           >
-            {children}
+            <AppearanceProvider>{children}</AppearanceProvider>
           </ThemeProvider>
         </body>
       </html>

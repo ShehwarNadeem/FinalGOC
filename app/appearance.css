@@ -1,0 +1,456 @@
+:root,
+[data-palette='Aurora'] {
+  --sky: #090e21;
+  --aura: #453994;
+  --horizon: #0e526b;
+  --bloom: #381962;
+  --accent: #6242d9;
+  --flare: #7857eb;
+  --ice: #83edff;
+  --tint: #ceb5ff;
+  --panel: #151931;
+  --ink: #f6f6ff;
+  --sub: #bdc4e1;
+  --haze: #fff;
+  --shadow: #050820;
+}
+[data-palette='Lagoon'] {
+  --sky: #041921;
+  --aura: #035568;
+  --horizon: #11674f;
+  --bloom: #053656;
+  --accent: #006b69;
+  --flare: #00847f;
+  --ice: #71fccc;
+  --tint: #92e5ff;
+  --panel: #0d2731;
+  --sub: #b1d8d9;
+}
+[data-palette='Ember'] {
+  --sky: #200f19;
+  --aura: #753439;
+  --horizon: #773116;
+  --bloom: #552241;
+  --accent: #b23539;
+  --flare: #d0502e;
+  --ice: #ffcd89;
+  --tint: #ffaba7;
+  --panel: #29171d;
+  --sub: #e6c5bb;
+}
+[data-palette='Orchid'] {
+  --sky: #1b0d2b;
+  --aura: #782860;
+  --horizon: #48268c;
+  --bloom: #682a52;
+  --accent: #ab2879;
+  --flare: #ca3687;
+  --ice: #ffc0e8;
+  --tint: #cfadff;
+  --panel: #2a1433;
+  --sub: #e0c0e7;
+}
+[data-palette='Midnight'] {
+  --sky: #020307;
+  --aura: #1d2530;
+  --horizon: #0d1e31;
+  --bloom: #10131c;
+  --accent: #335487;
+  --flare: #4165a2;
+  --ice: #a6cdfa;
+  --tint: #ebf0fa;
+  --panel: #0e131b;
+  --sub: #b4bfcc;
+}
+[data-palette='Daylight'] {
+  --sky: #f3f6ff;
+  --aura: #c6cafa;
+  --horizon: #b7ede9;
+  --bloom: #f4dafa;
+  --accent: #5731c4;
+  --flare: #7551df;
+  --ice: #006778;
+  --tint: #5c32aa;
+  --panel: #fff;
+  --ink: #1d2446;
+  --sub: #4f5875;
+  --haze: #283b75;
+  --shadow: #6871a3;
+}
+
+main.fz,
+.authFz,
+.fzIntro {
+  background:
+    radial-gradient(ellipse at 5% 0%, var(--aura), transparent 50%),
+    radial-gradient(ellipse at 98% 85%, var(--horizon), transparent 52%),
+    radial-gradient(at 67% 14%, var(--bloom), transparent 48%), var(--sky);
+  color: var(--ink);
+}
+.fz {
+  --muted: var(--sub);
+  --edge: 1px solid color-mix(in srgb, var(--haze) 15%, transparent);
+  --wash: color-mix(in srgb, var(--haze) 8%, transparent);
+  --shine: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink);
+}
+.fz .glass,
+.fz .stage,
+.fz.modal {
+  background:
+    linear-gradient(135deg, #ffffff0d, transparent),
+    color-mix(in srgb, var(--panel) 58%, transparent);
+  box-shadow:
+    inset 0 1px 0 #ffffff21,
+    0 15px 40px color-mix(in srgb, var(--shadow) 20%, transparent);
+}
+.fz.modal,
+.fz .stickers,
+.fz .ring,
+.fz .notice,
+[data-surface='Solid'] .fz .glass {
+  background: var(--panel);
+  color: var(--ink);
+}
+[data-surface='Solid'] .fz .glass {
+  backdrop-filter: none;
+}
+.fz nav,
+.fz .finder,
+.fz .compose,
+.fz.modal input,
+.fz article p,
+.fz button:hover {
+  background: var(--wash);
+}
+.fz input,
+.fz nav [aria-pressed='true'],
+.fz .sq,
+.fz .row[aria-current='true'] {
+  color: var(--ink);
+}
+.fz input::placeholder,
+.fz .welcome p {
+  color: var(--sub);
+}
+.fz nav [aria-pressed='true'],
+.fz .sq,
+.fz .row[aria-current='true'] {
+  background: linear-gradient(115deg, var(--shine), var(--wash));
+  border: var(--edge);
+}
+.fz .primary,
+.fz article.mine p,
+.fz .portrait {
+  background: linear-gradient(115deg, var(--flare), var(--accent));
+  color: #fff;
+}
+.fz .primary {
+  box-shadow:
+    0 6px 22px var(--shine),
+    inset 0 1px 0 #fff4;
+}
+.fz .primary:hover {
+  background: var(--accent);
+}
+.fz .requests span {
+  color: var(--ice);
+}
+.fz .unread {
+  background: var(--ice);
+  box-shadow: 0 0 10px var(--ice);
+}
+.fz em {
+  background-image: linear-gradient(110deg, var(--tint), var(--ice));
+}
+.fz .orbit {
+  box-shadow:
+    0 0 0 24px #ffffff04,
+    0 0 100px var(--shine),
+    inset 0 0 62px var(--shine);
+}
+.fz .orbit i,
+.fz .orbit i + i {
+  background: var(--panel);
+  color: var(--ice);
+}
+.fz .orbit i + i {
+  color: var(--tint);
+}
+.fz .call {
+  background: radial-gradient(ellipse at center, var(--aura), var(--sky));
+  color: white;
+}
+.fz :focus-visible {
+  outline-color: var(--ice);
+}
+.fz :is(.finder, .compose):focus-within,
+.fz.modal input:focus {
+  border-color: var(--ice);
+}
+[data-palette='Daylight'] .fz.modal [role='alert'] {
+  color: #aa1b49;
+}
+[data-palette='Daylight'] .fz .inbox b {
+  color: white;
+}
+.fz .feed,
+.fz .chatPreview {
+  background: radial-gradient(
+    ellipse at 48% 34%,
+    var(--shine),
+    transparent 72%
+  );
+}
+[data-wallpaper='Plain'] .fz :is(.feed, .chatPreview) {
+  background: none;
+}
+[data-wallpaper='Stars'] .fz :is(.feed, .chatPreview) {
+  background:
+    radial-gradient(circle, var(--wash) 1.5px, transparent 2px) 0 0/43px 43px,
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--ice) 25%, transparent) 1px,
+        transparent 1.5px
+      )
+      13px 7px/31px 39px;
+}
+[data-wallpaper='Grid'] .fz :is(.feed, .chatPreview) {
+  background:
+    linear-gradient(var(--wash) 1px, transparent 1px) 0 0/29px 29px,
+    linear-gradient(90deg, var(--wash) 1px, transparent 1px) 0 0/29px 29px;
+}
+[data-bubble='Round'] .fz article p {
+  border-radius: 27px;
+}
+[data-bubble='Square'] .fz article p {
+  border-radius: 6px;
+}
+[data-text-size='Small'] .fz article p {
+  font-size: 13px;
+}
+[data-text-size='Large'] .fz article p {
+  font-size: 18px;
+}
+[data-density='Compact'] .fz :is(.feed, .chatPreview) {
+  gap: 5px;
+  padding: 10px;
+}
+[data-density='Compact'] .fz article p {
+  padding: 6px 13px;
+}
+[data-density='Compact'] .fz aside {
+  gap: 8px;
+  padding: 14px;
+}
+[data-density='Compact'] .fz .row {
+  padding: 5px;
+}
+[data-density='Compact'] .fz .portrait {
+  width: 33px;
+  height: 33px;
+  border-radius: 11px;
+}
+
+.authSettings {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+}
+.fz.modal.preferences {
+  width: min(94vw, 510px);
+  gap: 18px;
+  padding: 26px;
+  scrollbar-width: thin;
+}
+.preferences h2,
+.prefActions,
+.segments {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.preferences legend {
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 7px;
+}
+.preferences .swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fz .swatches button {
+  display: grid;
+  gap: 4px;
+  padding: 5px;
+  font-size: 12px;
+  border: var(--edge);
+  border-radius: 14px;
+}
+.swatch {
+  height: 43px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(at 20% 18%, var(--flare), transparent 58%),
+    linear-gradient(135deg, var(--sky), var(--horizon));
+}
+.swatch svg {
+  color: white;
+  background: #13172cc9;
+  padding: 3px;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+}
+.preferences .segments {
+  border: var(--edge);
+  background: var(--wash);
+  border-radius: 13px;
+  padding: 4px;
+  gap: 3px;
+}
+.fz .segments button {
+  flex: 1;
+  font-size: 13px;
+  padding: 7px 3px;
+  border-radius: 9px;
+  color: var(--sub);
+}
+.preferences .choice [aria-pressed='true'] {
+  background: var(--shine);
+  box-shadow: inset 0 0 0 1px var(--tint);
+  color: var(--ink);
+}
+.fz .chatPreview {
+  border-radius: 17px;
+  border: var(--edge);
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  gap: 8px;
+}
+.fz .chatPreview article p {
+  margin: 0;
+}
+.prefActions {
+  justify-content: space-between;
+}
+.fz .prefActions button {
+  font-size: 13px;
+  padding: 8px;
+}
+.dedication {
+  font-size: 13px;
+  color: var(--sub);
+  text-align: center;
+}
+.preferences .dedication {
+  border-top: var(--edge);
+  padding-top: 16px;
+}
+@media (max-width: 480px) {
+  .fz.modal.preferences {
+    padding: 20px 14px;
+  }
+  .fz .top .tools {
+    gap: 1px;
+  }
+  .fz .top {
+    padding: 10px;
+  }
+  .fz .top .tools > button {
+    padding: 8px;
+  }
+  .authFz {
+    padding-top: 60px;
+  }
+}
+.fzIntro {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: fzExit 0.35s 1s ease both;
+}
+.introMark {
+  width: 116px;
+  height: 116px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.introMark img {
+  animation: fzPop 0.68s cubic-bezier(0.21, 0.83, 0.24, 1.18) both;
+  filter: drop-shadow(0 8px 28px var(--accent));
+}
+.introMark span {
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  border: 2px solid var(--ice);
+  animation: fzRipple 0.92s 0.12s ease-out both;
+}
+.introMark span + span {
+  border-color: var(--tint);
+  animation-delay: 0.26s;
+}
+.fzIntro strong {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  animation: fzType 0.52s 0.28s ease-out both;
+}
+@keyframes fzPop {
+  from {
+    opacity: 0;
+    transform: rotate(-28deg) scale(0.32);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fzRipple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.48);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.95);
+  }
+}
+@keyframes fzType {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+    letter-spacing: 5px;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    letter-spacing: -2px;
+  }
+}
+@keyframes fzExit {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fzIntro {
+    display: none;
+  }
+  .fz button,
+  .fz.modal {
+    animation: none;
+    transition: none;
+  }
+}

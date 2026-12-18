@@ -30,6 +30,7 @@ import {
   ChatMessage,
 } from '@/lib/social'
 import { Spark } from './spark'
+import { SettingsButton } from './appearance'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
@@ -252,6 +253,7 @@ export function Hub({ me }: { me: Person }) {
           ))}
         </nav>
         <div className="tools">
+          <SettingsButton />
           <button
             className="inbox"
             aria-label="Friend requests"
