@@ -4,7 +4,6 @@ FuZion is a community chat app in early development. You can sign in, create a
 server with a custom icon, and switch between your servers. Each new server
 starts with a `general` channel. Messaging and calls are still in development.
 
-Maintained by [Shehwar Nadeem](https://github.com/ShehwarNadeem).
 
 ## Local development
 
