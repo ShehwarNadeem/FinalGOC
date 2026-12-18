@@ -1,7 +1,7 @@
 import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
 
-import { ModalProvider } from '@/components/providers/modal-provider'
+import './fuzion.css'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
@@ -14,7 +14,8 @@ export const metadata: Metadata = {
   title: 'FuZion',
   manifest: '/site.webmanifest',
   icons: { icon: { url: '/fuzion.svg', type: 'image/svg+xml', sizes: 'any' } },
-  description: 'Create a server for your community on FuZion.',
+  description:
+    'Message friends, call and share your screen, or start a community on FuZion.',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -28,7 +29,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             enableSystem
             storageKey="fuzion-theme"
           >
-            <ModalProvider />
             {children}
           </ThemeProvider>
         </body>

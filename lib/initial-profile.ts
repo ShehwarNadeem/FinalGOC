@@ -1,30 +1,22 @@
 import { currentUser, redirectToSignIn } from '@clerk/nextjs'
-
-import { db } from '@/lib/db'
-
-export const initialProfile = async () => {
+import { db } from './db'
+export async function initialProfile() {
   const user = await currentUser()
-
-  if (!user) {
-    return redirectToSignIn()
-  }
-
-  const profile = await db.profile.findUnique({
+  if (!user) return redirectToSignIn()
+  const name =
+    [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+    user.username ||
+    'FuZion member'
+  return db.profile.upsert({
     where: { userId: user.id },
-  })
-
-  if (profile) {
-    return profile
-  }
-
-  const newProfile = await db.profile.create({
-    data: {
+    update: { name, imageUrl: user.imageUrl },
+    create: {
       userId: user.id,
-      name: `${user.firstName} ${user.lastName}`,
+      name,
       imageUrl: user.imageUrl,
-      email: user.emailAddresses[0].emailAddress,
+      email:
+        user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)
+          ?.emailAddress || '',
     },
   })
-
-  return newProfile
 }

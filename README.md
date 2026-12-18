@@ -1,8 +1,9 @@
 # FuZion
 
-FuZion is a community chat app in early development. You can sign in, create a
-server with a custom icon, and switch between your servers. Each new server
-starts with a `general` channel. Messaging and calls are still in development.
+FuZion opens on Friends. Exchange FuZion IDs or use an exact email address
+to send a request. Once accepted, friends can chat, send Spark stickers,
+make audio and video calls, and share a screen. Communities are optional.
+Create one and share its invite code to bring people into the general chat.
 
 
 ## Local development
@@ -47,11 +48,19 @@ npx prisma db push
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) and sign in to create your first server.
+Open [localhost:3000](http://localhost:3000) and sign in to add a friend.
+
+## Calls
+
+Keep FuZion open on both devices. Use HTTPS outside localhost. Calls use
+peer-to-peer WebRTC with Google STUN for address discovery. To support
+networks that block direct connections, configure `TURN_URL`, `TURN_USERNAME`
+and `TURN_CREDENTIAL` for a relay. Use credentials intended for client use.
+Screen sharing replaces the outgoing camera feed until you switch back.
 
 ## Project structure
 
 - [app/](app/) contains the Next.js pages, layouts, and API routes.
 - [components/](components/) contains the React components and Tailwind CSS styles for the interface.
 - [lib/](lib/) contains the profile, database, and upload helpers.
-- [prisma/](prisma/) defines the PostgreSQL models for profiles, servers, members, and channels.
+- [prisma/](prisma/) defines the PostgreSQL models. Communities retain the original `Server` table.

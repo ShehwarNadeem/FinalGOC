@@ -8,11 +8,14 @@ datasource db {
 }
 
 model Profile {
-  id       String @id @default(uuid())
-  userId   String @unique
+  id       String       @id @default(uuid())
+  userId   String       @unique
+  sent     Friendship[] @relation("sent")
+  received Friendship[] @relation("received")
+  messages Message[]
   name     String
-  imageUrl String @db.Text
-  email    String @db.Text
+  imageUrl String       @db.Text
+  email    String       @db.Text
 
   servers Server[]
 
@@ -25,10 +28,11 @@ model Profile {
 }
 
 model Server {
-  id         String @id @default(uuid())
+  messages   Message[]
+  id         String    @id @default(uuid())
   name       String
-  imageUrl   String @db.Text
-  inviteCode String @db.Text
+  imageUrl   String    @db.Text
+  inviteCode String    @db.Text
 
   profileId String
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -62,8 +66,54 @@ model Member {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([profileId, serverId])
   @@index([profileId])
   @@index([serverId])
+}
+
+model Friendship {
+  id         String    @id
+  senderId   String
+  receiverId String
+  sender     Profile   @relation("sent", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   Profile   @relation("received", fields: [receiverId], references: [id], onDelete: Cascade)
+  accepted   Boolean   @default(false)
+  messages   Message[]
+  calls      Call[]
+
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model Message {
+  id           Int         @id @default(autoincrement())
+  authorId     String
+  author       Profile     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  friendshipId String?
+  friendship   Friendship? @relation(fields: [friendshipId], references: [id], onDelete: Cascade)
+  communityId  String?
+  community    Server?     @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  text         String
+  sticker      Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+
+  @@index([friendshipId, id])
+  @@index([communityId, id])
+}
+
+model Call {
+  id           String     @id @default(uuid())
+  friendshipId String
+  friendship   Friendship @relation(fields: [friendshipId], references: [id], onDelete: Cascade)
+  caller       String
+  callee       String
+  video        Boolean
+  offer        String
+  answer       String?
+  expires      DateTime
+
+  @@index([callee, expires])
+  @@index([expires])
 }
 
 enum ChannelType {
