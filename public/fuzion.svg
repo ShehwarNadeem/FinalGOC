@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+  <title>FuZion</title>
+  <defs>
+    <linearGradient id="violet" x1="0" y1=".25" x2="1" y2=".75">
+      <stop stop-color="#1000ff"/>
+      <stop offset="1" stop-color="#9700fa"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-17 -58)">
+    <path fill="url(#violet)" d="M482 158H752a432 432 0 0 1 0 864H410L155 1158Q137 1165 144 1145L213 928A432 432 0 0 1 482 158Z"/>
+    <path fill="#fff" d="M457 302H1008L932 439H622L582 527H900L813 665H586L302 976L428 644H314Z"/>
+  </g>
+</svg>

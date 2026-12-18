@@ -12,6 +12,8 @@ const openSans = Open_Sans({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'FuZion',
+  manifest: '/site.webmanifest',
+  icons: { icon: { url: '/fuzion.svg', type: 'image/svg+xml', sizes: 'any' } },
   description: 'Create a server for your community on FuZion.',
 }
 
