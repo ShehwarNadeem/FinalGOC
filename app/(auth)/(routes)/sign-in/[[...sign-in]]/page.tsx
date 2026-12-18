@@ -1,7 +1,12 @@
 import { SignIn } from '@clerk/nextjs'
+import styles from './login.module.css'
 
 const LoginPage = () => {
-  return <SignIn />
+  return (
+    <div className={styles.login}>
+      <SignIn />
+    </div>
+  )
 }
 
 export default LoginPage
