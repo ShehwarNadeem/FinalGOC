@@ -1,88 +1,58 @@
-# Fullstack Discord Clone: Next.js 13, React, Socket.io, Prisma, Tailwind, MySQL | Full Course 2023
+# FuZion
 
-![Copy of Copy of Copy of Fullstack Twitter Clone (5)](https://github.com/AntonioErdeljac/next13-discord-clone/assets/23248726/14e25e4f-eb83-44dd-8b97-4f2666b89386)
+FuZion is a community chat app in early development. You can sign in, create a
+server with a custom icon, and switch between your servers. Each new server
+starts with a `general` channel. Messaging and calls are still in development.
 
-This is a repository for Fullstack Discord Clone: Next.js 13, React, Socket.io, Prisma, Tailwind, MySQL | Full Course 2023
+Maintained by [Shehwar Nadeem](https://github.com/ShehwarNadeem).
 
-[VIDEO TUTORIAL](https://www.youtube.com/watch?v=ZbX4Ok9YX94)
+## Local development
 
-Features:
+You'll need Node.js with npm, a MySQL development database, and credentials
+for Clerk and UploadThing.
 
-- Real-time messaging using Socket.io
-- Send attachments as messages using UploadThing
-- Delete & Edit messages in real time for all users
-- Create Text, Audio and Video call Channels
-- 1:1 conversation between members
-- 1:1 video calls between members
-- Member management (Kick, Role change Guest / Moderator)
-- Unique invite link generation & full working invite system
-- Infinite loading for messages in batches of 10 (tanstack/query)
-- Server creation and customization
-- Beautiful UI using TailwindCSS and ShadcnUI
-- Full responsivity and mobile UI
-- Light / Dark mode
-- Websocket fallback: Polling with alerts
-- ORM using Prisma
-- MySQL database using Planetscale
-- Authentication with Clerk
+### 1. Install the project
 
-### Prerequisites
-
-**Node version 18.x.x**
-
-### Cloning the repository
-
-```shell
-git clone https://github.com/GersonRocha9/discord-clone.git
+```sh
+git clone https://github.com/ShehwarNadeem/FuZion.git
+cd FuZion
+npm ci
 ```
 
-### Install packages
+### 2. Configure the app
 
-```shell
-npm i
-```
+Create a `.env` file in the project root. Fill in the database connection
+string and service credentials. Keep this file out of version control.
 
-### Setup .env file
+```dotenv
+DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/fuzion"
 
-```js
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
 CLERK_SECRET_KEY=
-NEXT_PUBLIC_CLERK_SIGN_IN_URL=
-NEXT_PUBLIC_CLERK_SIGN_UP_URL=
-NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=
-NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=
-
-
-DATABASE_URL=
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/
 
 UPLOADTHING_SECRET=
 UPLOADTHING_APP_ID=
-
-LIVEKIT_API_KEY=
-LIVEKIT_API_SECRET=
-NEXT_PUBLIC_LIVEKIT_URL=
 ```
 
-### Setup Prisma
+### 3. Set up the database and start FuZion
 
-Add MySQL Database (I used PlanetScale)
+Check that `DATABASE_URL` points to your development database. Prisma will
+apply the schema from [prisma/schema.prisma](prisma/schema.prisma) to it.
 
-```shell
-npx prisma generate
+```sh
 npx prisma db push
-
-```
-
-### Start the app
-
-```shell
 npm run dev
 ```
 
-## Available commands
+Open [localhost:3000](http://localhost:3000) and sign in to create your first server.
 
-Running commands with npm `npm run [command]`
+## Project structure
 
-| command | description                              |
-| :------ | :--------------------------------------- |
-| `dev`   | Starts a development instance of the app |
+- [app/](app/) contains the Next.js pages, layouts, and API routes.
+- [components/](components/) contains the React components and Tailwind CSS styles for the interface.
+- [lib/](lib/) contains the profile, database, and upload helpers.
+- [prisma/](prisma/) defines the MySQL models for profiles, servers, members, and channels.

@@ -11,8 +11,8 @@ import { ReactNode } from 'react'
 const openSans = Open_Sans({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'GameOChat',
-  description: 'GCApp',
+  title: 'FuZion',
+  description: 'Create a server for your community on FuZion.',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             attribute="class"
             defaultTheme="dark"
             enableSystem
-            storageKey="discord-theme"
+            storageKey="fuzion-theme"
           >
             <ModalProvider />
             {children}
