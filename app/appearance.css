@@ -454,3 +454,54 @@ main.fz,
     transition: none;
   }
 }
+.fz .soundOptions {
+  min-width: 0;
+  border: var(--edge);
+  padding: 4px 14px 12px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+.soundOptions legend {
+  padding: 0 6px;
+}
+.soundOptions :is(.soundVolume, .soundRow, label) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.soundOptions .soundRow {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.fz.modal .soundOptions input {
+  accent-color: var(--flare);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.fz.modal .soundOptions input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.soundVolume output {
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fz .soundOptions button {
+  padding: 8px;
+}
+.fz .soundOptions .soundRow button svg {
+  width: 15px;
+  height: 15px;
+}
+.soundOptions label {
+  cursor: pointer;
+}
+.soundOptions small {
+  display: block;
+  margin-top: 6px;
+}

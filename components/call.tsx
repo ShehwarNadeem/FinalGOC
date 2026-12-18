@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { api, Person } from '@/lib/social'
 import { description, attachMedia } from '@/lib/rtc'
+import { sound, stopSound } from '@/lib/sound'
 
 export type Session = { peer: Person; video: boolean; incoming?: string }
 const camera = {
@@ -41,6 +42,15 @@ export function Call({
     [remoteVideo, showVideo] = useState(false)
   const channel = useRef<RTCDataChannel>()
   const [audioBlocked, block] = useState(false)
+  useEffect(() => {
+    if (status !== 'Ringing…') return
+    sound('dialing')
+    const timer = setInterval(() => sound('dialing'), 3400)
+    return () => {
+      clearInterval(timer)
+      stopSound('dialing')
+    }
+  }, [status])
   useEffect(() => {
     let gone = false,
       call = incoming,
@@ -92,6 +102,8 @@ export function Call({
         id: 0,
       }))
       dc.onopen = () => {
+        if (gone) return
+        sound('connected')
         dc.send(visual.current ? 'video' : 'audio')
         setStatus('Connected')
         clearTimeout(timeout)
@@ -196,6 +208,7 @@ export function Call({
       if (local.current)
         local.current.srcObject = next ? new MediaStream([next]) : null
       setMode(next ? kind : '')
+      sound(next ? 'on' : 'off')
       setNotice('')
       if (channel.current?.readyState === 'open')
         channel.current.send(next ? 'video' : 'audio')
@@ -240,6 +253,7 @@ export function Call({
           onClick={() => {
             if (mic.current) mic.current.enabled = muted
             mute(!muted)
+            sound(muted ? 'on' : 'off')
           }}
         >
           {muted ? <MicOff /> : <Mic />}

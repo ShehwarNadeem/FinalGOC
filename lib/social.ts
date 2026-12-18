@@ -4,6 +4,7 @@ export type Thread = Person & {
   community?: boolean
   inviteCode?: string
   latest?: number
+  latestMine?: boolean
 }
 export type ChatMessage = {
   id: number

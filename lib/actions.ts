@@ -25,7 +25,7 @@ const person = { id: true, name: true, imageUrl: true } as const
 const latest = {
   orderBy: { id: 'desc' },
   take: 1,
-  select: { id: true },
+  select: { id: true, authorId: true },
 } as const
 const ok = (v: unknown = {}) => NextResponse.json(v)
 const fail = (error = 'That action is unavailable.') =>
@@ -227,6 +227,7 @@ export async function runAction(me: string, data: unknown) {
       .map((e) => ({
         ...(e.senderId === me ? e.receiver : e.sender),
         latest: e.messages[0]?.id,
+        latestMine: e.messages[0]?.authorId === me,
       })),
     incoming: edges
       .filter((e) => !e.accepted && e.receiverId === me)
@@ -238,6 +239,7 @@ export async function runAction(me: string, data: unknown) {
       ...room,
       community: true,
       latest: messages[0]?.id,
+      latestMine: messages[0]?.authorId === me,
     })),
   })
 }

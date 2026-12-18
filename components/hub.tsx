@@ -31,6 +31,7 @@ import {
 } from '@/lib/social'
 import { Spark } from './spark'
 import { SettingsButton } from './appearance'
+import { sound, stopSound } from '@/lib/sound'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
@@ -81,6 +82,7 @@ export function Hub({ me }: { me: Person }) {
   const active = useRef(thread),
     cursor = useRef<number>(),
     seen = useRef(new Map<string, number>())
+  const previous = useRef<Snapshot>()
   const sync = useCallback(async () => {
     if (active.current !== thread) return
     const n = ++seq.current
@@ -92,6 +94,31 @@ export function Hub({ me }: { me: Person }) {
       if (seq.current !== n) return
       if (thread && result.messages.length)
         cursor.current = result.messages.at(-1)?.id
+      const prior = previous.current
+      previous.current = result
+      if (prior && !result.ring) {
+        const last = new Map(
+          [...prior.friends, ...prior.communities].map((t) => [
+            t.id,
+            t.latest || 0,
+          ]),
+        )
+        if (
+          result.incoming.some(
+            (p) => !prior.incoming.some((old) => old.id === p.id),
+          )
+        )
+          sound('friend')
+        else if (
+          [...result.friends, ...result.communities].some(
+            (t) =>
+              last.has(t.id) &&
+              !t.latestMine &&
+              (t.latest || 0) > last.get(t.id)!,
+          )
+        )
+          sound('message')
+      }
       for (const item of [...result.friends, ...result.communities]) {
         if (item.id === thread?.id || !seen.current.has(item.id))
           seen.current.set(item.id, item.latest || 0)
@@ -143,10 +170,12 @@ export function Hub({ me }: { me: Person }) {
     }
   }, [note])
   function show(p: Panel | null) {
+    if (p) sound('open')
     warn('')
     open(p)
   }
   function pick(t: Thread | null) {
+    sound(t ? 'open' : 'close')
     cursor.current = undefined
     seq.current++
     active.current = t
@@ -203,6 +232,7 @@ export function Hub({ me }: { me: Person }) {
     warn('')
     try {
       const response = await api<{ id?: string }>(op, params)
+      if (op === 'accept' || op === 'request') sound('send')
       if (op === 'request') {
         notify('Friend request sent')
         show(null)
@@ -224,6 +254,7 @@ export function Hub({ me }: { me: Person }) {
     }
   }
   const finish = useCallback((message?: string) => {
+    sound('ended')
     setSession(null)
     if (message) notify(message)
   }, [])
@@ -231,6 +262,18 @@ export function Hub({ me }: { me: Person }) {
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.latest || 0) - (a.latest || 0))
   const caller = data.friends.find((f) => f.id === data.ring?.caller)
+  const ringing = !session && caller ? data.ring?.id : undefined
+  useEffect(() => {
+    if (!ringing) return
+    sound('ring')
+    const repeat = setInterval(() => sound('ring'), 3500)
+    const limit = setTimeout(() => clearInterval(repeat), 45000)
+    return () => {
+      clearInterval(repeat)
+      clearTimeout(limit)
+      stopSound('ring')
+    }
+  }, [ringing])
   const count = data.incoming.length
   const add = () => show(groups ? 'create' : 'request')
   return (
@@ -531,11 +574,12 @@ export function Hub({ me }: { me: Person }) {
               Answer
             </button>
             <button
-              onClick={() =>
+              onClick={() => {
+                setData((d) => ({ ...d, ring: null }))
                 api('end', { call: data.ring?.id })
                   .then(sync)
                   .catch(() => notify('Could not decline'))
-              }
+              }}
             >
               Decline
             </button>
@@ -604,6 +648,7 @@ function Chat({
     wait(true)
     try {
       await api('send', { ...target(thread), text, sticker })
+      sound(sticker ? 'sticker' : 'send')
       if (!sticker) type('')
       toggle(false)
       pinned.current = true
@@ -715,7 +760,10 @@ function Chat({
           type="button"
           aria-label="FuZion stickers"
           aria-expanded={picker}
-          onClick={() => toggle(!picker)}
+          onClick={() => {
+            toggle(!picker)
+            sound(picker ? 'close' : 'open')
+          }}
         >
           <Smile />
         </button>

@@ -1,7 +1,23 @@
 'use client'
 
 import Image from 'next/image'
-import { Check, Play, RotateCcw, Settings, Sparkles } from 'lucide-react'
+import {
+  Check,
+  Play,
+  RotateCcw,
+  Settings,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import {
+  configureSound,
+  defaultSound,
+  sound,
+  stopSound,
+  unlockSound,
+  SoundSettings,
+} from '@/lib/sound'
 import {
   createContext,
   ReactNode,
@@ -28,8 +44,9 @@ const choices = {
   intro: ['On', 'Off'],
 }
 type Option = keyof typeof choices
-type Preferences = Record<Option, string>
+type Preferences = Record<Option, string> & { audio: SoundSettings }
 const defaults: Preferences = {
+  audio: defaultSound,
   palette: 'Aurora',
   wallpaper: 'Glow',
   bubble: 'Classic',
@@ -45,6 +62,15 @@ function readSettings() {
     const value = JSON.parse(localStorage.getItem(storageKey) || '{}')
     for (const key of Object.keys(choices) as Option[]) {
       if (choices[key].includes(value?.[key])) result[key] = value[key]
+    }
+    const audio = value?.audio
+    if (audio) {
+      result.audio = { ...defaultSound }
+      for (const key of ['enabled', 'interface', 'alerts', 'calls'] as const) {
+        if (typeof audio[key] === 'boolean') result.audio[key] = audio[key]
+      }
+      if (Number.isFinite(audio.volume))
+        result.audio.volume = Math.min(100, Math.max(0, audio.volume))
     }
   } catch {
     /* Storage can be disabled in private windows. */
@@ -78,37 +104,49 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
     update()
     const initial = readSettings()
+    configureSound(initial.audio)
     setPrefs(initial)
     if (!media.matches && initial.intro === 'On') play(1)
     const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null)
-        setPrefs(readSettings())
+      if (event.key === storageKey || event.key === null) {
+        const next = readSettings()
+        configureSound(next.audio)
+        setPrefs(next)
+      }
     }
     window.addEventListener('storage', sync)
+    window.addEventListener('pointerdown', unlockSound, true)
+    window.addEventListener('keydown', unlockSound, true)
     media.addEventListener('change', update)
     return () => {
       window.removeEventListener('storage', sync)
+      window.removeEventListener('pointerdown', unlockSound, true)
+      window.removeEventListener('keydown', unlockSound, true)
       media.removeEventListener('change', update)
     }
   }, [])
 
   useEffect(() => {
     if (!intro) return
+    sound('launch')
     const dismiss = () => play(0)
     const timer = setTimeout(dismiss, 1500)
     window.addEventListener('keydown', dismiss)
     return () => {
       clearTimeout(timer)
+      stopSound('launch')
       window.removeEventListener('keydown', dismiss)
     }
   }, [intro])
 
   useEffect(() => {
     // Radix dialogs render outside the main app tree.
-    Object.assign(document.documentElement.dataset, prefs)
+    for (const key of Object.keys(choices) as Option[])
+      document.documentElement.dataset[key] = prefs[key]
   }, [prefs])
 
   function change(next: Preferences) {
+    configureSound(next.audio)
     setPrefs(next)
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
@@ -130,7 +168,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
                 key={value}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => change({ ...prefs, [key]: value })}
+                onClick={() => {
+                  change({ ...prefs, [key]: value })
+                  if (!selected) sound('switch')
+                }}
               >
                 {key === 'palette' && (
                   <span data-palette={value} className="swatch">
@@ -147,7 +188,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <ShowSettings.Provider value={() => setOpen(true)}>
+    <ShowSettings.Provider
+      value={() => {
+        setOpen(true)
+        sound('open')
+      }}
+    >
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="fz modal preferences">
@@ -162,6 +208,93 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
             </DialogDescription>
           </div>
           {options('palette', 'Theme')}
+          <fieldset className="soundOptions">
+            <legend>Sound effects</legend>
+            <div className="soundVolume">
+              <button
+                type="button"
+                aria-label={
+                  prefs.audio.enabled ? 'Mute effects' : 'Enable effects'
+                }
+                onClick={() => {
+                  change({
+                    ...prefs,
+                    audio: { ...prefs.audio, enabled: !prefs.audio.enabled },
+                  })
+                  if (!prefs.audio.enabled) unlockSound()
+                }}
+              >
+                {prefs.audio.enabled && prefs.audio.volume ? (
+                  <Volume2 />
+                ) : (
+                  <VolumeX />
+                )}
+              </button>
+              <input
+                aria-label="Effects volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                disabled={!prefs.audio.enabled}
+                value={prefs.audio.volume}
+                onChange={(e) =>
+                  change({
+                    ...prefs,
+                    audio: { ...prefs.audio, volume: e.target.valueAsNumber },
+                  })
+                }
+              />
+              <output>
+                {prefs.audio.enabled ? prefs.audio.volume + '%' : 'Off'}
+              </output>
+            </div>
+            {(['interface', 'alerts', 'calls'] as const).map((key, index) => (
+              <div key={key} className="soundRow">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={prefs.audio[key]}
+                    disabled={!prefs.audio.enabled}
+                    onChange={(e) =>
+                      change({
+                        ...prefs,
+                        audio: { ...prefs.audio, [key]: e.target.checked },
+                      })
+                    }
+                  />
+                  {
+                    [
+                      'Intro & interactions',
+                      'Messages & requests',
+                      'Ringtone & call controls',
+                    ][index]
+                  }
+                </label>
+                <button
+                  type="button"
+                  aria-label={'Preview ' + key}
+                  disabled={
+                    !prefs.audio.enabled ||
+                    !prefs.audio[key] ||
+                    !prefs.audio.volume
+                  }
+                  onClick={() =>
+                    sound(
+                      key === 'interface'
+                        ? 'launch'
+                        : key === 'alerts'
+                          ? 'message'
+                          : 'ring',
+                    )
+                  }
+                >
+                  <Play />
+                </button>
+              </div>
+            ))}
+            <small>Call voices use your device volume.</small>
+          </fieldset>
           <div className="chatPreview" aria-label="Chat preview">
             <article>
               <p>Game night?</p>
