@@ -10,7 +10,33 @@ export async function GET(req: Request) {
   const host = req.headers.get('host')
   if (!host || origin !== 'https://' + host)
     return new Response(null, { status: 403 })
-  const seat = await claimSeat(req.headers.get('sec-websocket-protocol') || '')
-  if (!seat) return new Response(null, { status: 401 })
-  return upgradeWebSocket((ws) => joinLink(ws, seat), { maxPayload: 5600 })
+  try {
+    return await upgradeWebSocket(
+      (ws) => {
+        const limit = setTimeout(() => ws.close(1008), 6000)
+        ws.once('close', () => clearTimeout(limit))
+        ws.on('error', () => clearTimeout(limit))
+        ws.once('message', async (data, binary) => {
+          if (binary || !Buffer.isBuffer(data) || data.length !== 101)
+            return ws.close(1008)
+          try {
+            const seat = await claimSeat(data.toString())
+            if (!seat || ws.readyState !== 1) return ws.close(1008)
+            clearTimeout(limit)
+            await joinLink(ws, seat)
+          } catch {
+            console.warn('Call link setup failed')
+            ws.close(1011)
+          }
+        })
+      },
+      { maxPayload: 5600 },
+    )
+  } catch (error) {
+    console.warn(
+      'Call link upgrade failed',
+      error instanceof Error ? error.message.slice(0, 90) : 'unavailable',
+    )
+    return new Response(null, { status: 503 })
+  }
 }

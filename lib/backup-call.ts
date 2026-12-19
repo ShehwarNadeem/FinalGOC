@@ -173,8 +173,8 @@ export function backupCall(options: BackupOptions) {
       if (closed) return
       const ws = (socket = new WebSocket(
         'wss://' + location.host + '/api/call-link',
-        ['fuzion-v1', options.call + '.' + ticket],
       ))
+      ws.onopen = () => ws.send(options.call + '.' + ticket)
       ws.binaryType = 'arraybuffer'
       ws.onmessage = ({ data }) => {
         if (closed || socket !== ws) return

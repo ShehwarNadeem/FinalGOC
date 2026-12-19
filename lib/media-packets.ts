@@ -2,7 +2,8 @@ import nacl from 'tweetnacl'
 
 export type VoiceKeys = [string, string]
 export function newVoiceKeys(): VoiceKeys {
-  const key = () => btoa(String.fromCharCode(...Array.from(nacl.randomBytes(32))))
+  const key = () =>
+    btoa(String.fromCharCode(...Array.from(nacl.randomBytes(32))))
   return [key(), key()]
 }
 

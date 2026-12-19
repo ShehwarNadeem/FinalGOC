@@ -8,8 +8,8 @@ type Seat = { id: string; key: 'callerLink' | 'calleeLink'; lease: string }
 
 // The caller and callee each receive their own one-use ticket from the
 // authenticated social route. Only the digest touches storage.
-export async function claimSeat(protocol: string): Promise<Seat | null> {
-  const match = /^fuzion-v1,\s*([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(protocol)
+export async function claimSeat(token: string): Promise<Seat | null> {
+  const match = /^([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(token)
   if (!match) return null
   const [, id, ticket] = match
   const digest = createHash('sha256').update(ticket).digest('hex')
