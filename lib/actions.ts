@@ -183,6 +183,16 @@ export async function runAction(
       await db.call.deleteMany({ where: { id: call, OR: where.OR } })
       return ok()
     }
+    // Keep an answered direct call eligible for a network handoff. Don't
+    // extend unanswered, expired or unrelated calls, or expose link credentials.
+    if (op === 'keepCall') {
+      const [row] = await db.$queryRaw<{ link: boolean }[]>`
+        UPDATE "Call" SET expires=(now() AT TIME ZONE 'UTC')+interval '90 seconds'
+        WHERE id=${call} AND (caller=${me} OR callee=${me})
+          AND answer IS NOT NULL AND expires>now() AT TIME ZONE 'UTC'
+        RETURNING ("callerLink" IS NOT NULL OR "calleeLink" IS NOT NULL) AS link`
+      return ok(row ?? null)
+    }
     if (op === 'answer' && sdp) {
       const session = await db.call.findFirst({
         where: { ...where, callee: me },

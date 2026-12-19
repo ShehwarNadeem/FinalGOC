@@ -171,10 +171,12 @@ export function backupCall(options: BackupOptions) {
   function retryLater() {
     if (closed) return
     ready = paired = false
-    if (++retry > 4)
-      return options.finish('Backup connection unavailable. Please retry.')
+    if (++retry > 8)
+      return options.finish(
+        'Cannot reach the FuZion internet call service. Please retry.',
+      )
     if (active) options.reconnect()
-    reconnectTimer = setTimeout(connect, 300 * retry)
+    reconnectTimer = setTimeout(connect, Math.min(2500, 450 * retry))
   }
   async function connect() {
     try {
@@ -185,25 +187,41 @@ export function backupCall(options: BackupOptions) {
       const ws = (socket = new WebSocket(
         'wss://' + location.host + '/api/call-link',
       ))
+      const opening = setTimeout(() => {
+        if (socket === ws && !ready) reconnect()
+      }, 8000)
       ws.onopen = () => ws.send(options.call + '.' + ticket)
       ws.binaryType = 'arraybuffer'
       ws.onmessage = ({ data }) => {
         if (closed || socket !== ws) return
         if (data === 'ready') {
+          clearTimeout(opening)
           ready = true
           state()
         } else if (data instanceof ArrayBuffer) receive(data)
       }
       ws.onclose = () => {
+        clearTimeout(opening)
         if (socket === ws) retryLater()
       }
     } catch {
       retryLater()
     }
   }
+  // A radio change can leave a socket apparently open on the old network.
+  // Discard it without waiting for TCP to time out.
+  function reconnect() {
+    if (closed || !socket) return
+    const old = socket
+    socket = undefined
+    old.close()
+    retryLater()
+  }
   const beat = setInterval(() => {
-    if (Date.now() - last > 15000)
+    const silent = Date.now() - last
+    if (silent > 28000)
       return options.finish('The other device stopped responding.')
+    if (paired && silent > 4800) return reconnect()
     state()
   }, 800)
   const camera = setInterval(picture, 240)
@@ -223,7 +241,8 @@ export function backupCall(options: BackupOptions) {
     await connect()
   }
   void start().catch(() => {
-    if (!closed) options.finish('This browser cannot start backup audio.')
+    if (!closed)
+      options.finish('This browser cannot start internet call audio.')
   })
   return {
     replaceMic,

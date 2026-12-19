@@ -1,7 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { candidateExchange } from '../lib/rtc.ts'
+import { candidateExchange, directDescription } from '../lib/rtc.ts'
 import { mediaPackets, newVoiceKeys } from '../lib/media-packets.ts'
+
+test('direct setup keeps a working offer and releases a blocked or stalled peer', async () => {
+  let closed = 0
+  const discard = () => closed++
+  assert.equal(await directDescription(async () => 'offer', discard), 'offer')
+  assert.equal(closed, 0)
+  const blocked = async () => {
+    throw Error('WebRTC unavailable')
+  }
+  assert.equal(await directDescription(blocked, discard), '')
+  assert.equal(
+    await directDescription(() => new Promise(() => {}), discard, 10),
+    '',
+  )
+  assert.equal(closed, 2)
+})
 
 test('private fallback transports audio and split video in both directions', () => {
   const keys = newVoiceKeys(),

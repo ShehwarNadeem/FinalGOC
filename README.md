@@ -145,10 +145,13 @@ have already saved copies.
 
 ## Calls
 
-FuZion tries direct WebRTC with Google and Cloudflare STUN. Both participants
-must keep the app open. If a direct connection cannot be established, updated
-clients switch to an encrypted WebSocket through FuZion on Vercel. No TURN
-provider or extra account is required.
+Callers can use different Wi-Fi networks or mobile data. Keep FuZion open
+on both devices. FuZion first tries direct WebRTC with Google and Cloudflare
+STUN. If setup fails, the direct path drops, or it takes more than 1.6 seconds
+to connect after answering, the app switches to an encrypted WebSocket through
+FuZion on Vercel. Either participant can select **Call settings → Use internet**
+to request this route for both devices. No TURN provider or extra account is
+required.
 
 The fallback needs WebSockets and AudioWorklet over HTTPS. It favors speech
 with 16 kHz mono audio and reduces video and screen sharing to about four frames

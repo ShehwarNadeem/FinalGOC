@@ -252,6 +252,18 @@
   background: #614ace;
   color: white;
 }
+.fz .liveCall .deviceSheet .internetRoute {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #447977;
+  border-radius: 10px;
+  background: #143738;
+  color: #affaf0;
+}
 @media (prefers-reduced-motion: no-preference) {
   .liveCall[data-connected='false'] .callHalo:before {
     animation: callWave 2.4s ease-out infinite;

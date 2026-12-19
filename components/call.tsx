@@ -6,7 +6,8 @@ import {
   Volume2,
   Lock,
   Maximize,
-  Wifi,
+  Globe,
+  Radio,
   Mic,
   MicOff,
   PhoneOff,
@@ -20,7 +21,12 @@ import { newVoiceKeys, VoiceKeys } from '@/lib/media-packets'
 import { Avatar } from './lobby'
 import { deviceList, encrypt, decrypt } from '@/lib/private-chat'
 import { api, Person } from '@/lib/social'
-import { description, attachMedia, candidateExchange } from '@/lib/rtc'
+import {
+  description,
+  directDescription,
+  attachMedia,
+  candidateExchange,
+} from '@/lib/rtc'
 import { sound, stopSound } from '@/lib/sound'
 
 export type Session = { peer: Person; video: boolean; incoming?: string }
@@ -98,6 +104,8 @@ export function Call({
   const [remoteMuted, quiet] = useState(false)
   const [audioBlocked, block] = useState(false)
   const [usingBackup, setBackup] = useState(false)
+  const [internetRequested, requestInternet] = useState(false)
+  const switchRoute = useRef<() => void>()
   const backup = useRef<ReturnType<typeof backupCall>>()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [path, setPath] = useState('')
@@ -157,8 +165,12 @@ export function Call({
       timer: ReturnType<typeof setTimeout>,
       timeout: ReturnType<typeof setTimeout>,
       recovery: ReturnType<typeof setTimeout>,
+      keepAlive: ReturnType<typeof setInterval>,
       exchange: ReturnType<typeof candidateExchange> | undefined,
-      established = false,
+      answered = false,
+      direct = false,
+      internet = false,
+      requested = false,
       mediaKeys: VoiceKeys | undefined
     const end = (reason?: string) => {
       if (!gone) finish(reason)
@@ -169,6 +181,8 @@ export function Call({
       clearTimeout(timer)
       clearTimeout(timeout)
       clearTimeout(recovery)
+      clearInterval(keepAlive)
+      switchRoute.current = undefined
       exchange?.stop()
       backup.current?.stop()
       backup.current = undefined
@@ -178,7 +192,8 @@ export function Call({
       mic.current?.stop()
       visual.current?.stop()
       sender.current = undefined
-      if (call && pc) void api('end', { call }).catch(() => {})
+      if (call && (!incoming || answered))
+        void api('end', { call }).catch(() => {})
     }
     const fail = (e: unknown) =>
       end(
@@ -189,6 +204,7 @@ export function Call({
             : 'Call failed. Check your devices and network.',
       )
     async function start() {
+      switchRoute.current = switchToInternet
       void deviceList(me, peer, true).catch(() => {})
       const devices = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -210,81 +226,43 @@ export function Call({
         chooseLens(visual.current.getSettings().deviceId || '')
         visual.current.contentHint = 'motion'
       }
-      if (local.current) local.current.srcObject = devices
-      const conn = (pc = new RTCPeerConnection({
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun.cloudflare.com:3478' },
-        ],
-        bundlePolicy: 'max-bundle',
-      }))
-      connection.current = conn
-      const routes = (exchange = candidateExchange(conn, async (rows) => {
-        if (!call || gone) return
-        const sdp = await encrypt(me, peer, 'call-ice:' + call, rows)
-        if (!gone && !established) await api('candidates', { call, sdp })
-      }))
-      const dc = (channel.current = conn.createDataChannel('controls', {
-        negotiated: true,
-        id: 0,
-      }))
-      dc.onopen = () => {
-        if (gone || established) return
-        backup.current?.stop()
-        backup.current = undefined
-        established = true
-        routes.stop()
-        clearTimeout(timer)
+      if (local.current && visual.current)
+        local.current.srcObject = new MediaStream([visual.current])
+      let sentOffer = false
+      function stopDirect() {
+        clearInterval(keepAlive)
         clearTimeout(recovery)
-        sound('connected')
-        void tune(sender.current, 720, 24, false)
-        const fingerprints = [
-          conn.localDescription,
-          conn.remoteDescription,
-        ].map(
-          (d) => d?.sdp.match(/a=fingerprint:sha-256 ([A-Fa-f0-9:]+)/i)?.[1],
-        )
-        if (fingerprints.every(Boolean))
-          void crypto.subtle
-            .digest(
-              'SHA-256',
-              new TextEncoder().encode(fingerprints.sort().join('|')),
-            )
-            .then((hash) =>
-              code(
-                Array.from(new Uint8Array(hash).slice(0, 12), (n) =>
-                  n.toString(16).padStart(2, '0'),
-                )
-                  .join('')
-                  .match(/.{4}/g)!
-                  .join(' '),
-              ),
-            )
-        dc.send(visual.current ? 'video' : 'audio')
-        if (mic.current?.enabled === false) dc.send('muted')
-        setStatus('Connected')
-        clearTimeout(timeout)
-        if (call) void api('end', { call }).catch(() => {})
+        exchange?.stop()
+        const dc = channel.current
+        if (dc) dc.onclose = dc.onopen = dc.onmessage = null
+        if (pc) {
+          pc.ontrack = pc.onconnectionstatechange = null
+          pc.close()
+        }
+        channel.current = undefined
+        connection.current = undefined
+        pc = undefined
       }
-      dc.onmessage = (e) => {
-        if (e.data === 'bye') end()
-        else if (e.data === 'muted' || e.data === 'unmuted')
-          quiet(e.data === 'muted')
-        else showVideo(e.data === 'video')
-      }
-      function fallback() {
-        if (gone || established || backup.current) return
+      function switchToInternet() {
+        if (gone || backup.current) return
+        requested = true
+        requestInternet(true)
+        if (!answered || !call) return
         if (
-          !call ||
           !mediaKeys ||
           !audio.current ||
           !local.current ||
           !canvas.current ||
           !mic.current
-        )
-          return end(
-            'Could not connect. Update FuZion on both devices and try again.',
-          )
+        ) {
+          return end('Update FuZion on both devices and try calling again.')
+        }
+        const dc = channel.current
+        if (dc?.readyState === 'open') dc.send('internet')
+        clearTimeout(timer)
+        clearTimeout(timeout)
+        clearTimeout(recovery)
+        exchange?.stop()
         setStatus('Connecting through FuZion…')
         const keys = mediaKeys
         try {
@@ -303,21 +281,14 @@ export function Call({
             reconnect: () => setStatus('Reconnecting…'),
             connected: () => {
               if (gone) return
-              if (!established) {
-                established = true
-                clearTimeout(timeout)
-                clearTimeout(recovery)
-                clearTimeout(timer)
-                routes.stop()
-                dc.onclose = dc.onopen = dc.onmessage = null
-                conn.ontrack = conn.onconnectionstatechange = null
-                conn.close()
-                channel.current = undefined
-                connection.current = undefined
+              if (!internet) {
+                internet = true
+                stopDirect()
+                showVideo(false)
                 setBackup(true)
                 setPath('')
                 measure('')
-                sound('connected')
+                if (!direct) sound('connected')
                 void crypto.subtle
                   .digest('SHA-256', new TextEncoder().encode(keys.join('|')))
                   .then((hash) =>
@@ -336,83 +307,187 @@ export function Call({
           })
         } catch {
           end(
-            'Could not start backup audio. Update your browser and try again.',
+            'Could not start internet audio. Update your browser and try again.',
           )
         }
       }
-      dc.onclose = () => {
-        if (established) end()
-      }
-      conn.onconnectionstatechange = () => {
-        if (gone) return
-        clearTimeout(recovery)
-        if (
-          conn.connectionState === 'failed' ||
-          conn.connectionState === 'disconnected'
-        ) {
-          setStatus(established ? 'Reconnecting…' : 'Trying another route…')
-          if (established)
-            recovery = setTimeout(() => end('Call disconnected.'), 12000)
-        }
-        if (conn.connectionState === 'connected' && established)
-          setStatus('Connected')
-      }
-      conn.ontrack = ({ track, receiver }) => {
-        // A small target is a hint. The browser retains its own safety minimum.
+      async function keep() {
+        if (gone || !direct || requested) return
         try {
-          if ('jitterBufferTarget' in receiver)
-            (
-              receiver as RTCRtpReceiver & { jitterBufferTarget: number }
-            ).jitterBufferTarget = track.kind === 'audio' ? 20 : 40
-        } catch {}
-        // Play voice independently so it never waits for a camera keyframe.
-        if (track.kind === 'audio' && audio.current) {
-          audio.current.srcObject = new MediaStream([track])
-          audio.current
-            .play()
-            .then(() => block(false))
-            .catch(() => block(true))
-        } else if (track.kind === 'video' && remote.current) {
-          remote.current.srcObject = new MediaStream([track])
+          const result = await api<Status>('keepCall', { call })
+          if (result?.link) switchToInternet()
+        } catch {
+          // Direct media can continue during a temporary signalling outage.
         }
+      }
+      function connected(conn: RTCPeerConnection, dc: RTCDataChannel) {
+        if (gone || direct || internet) return
+        if (requested) {
+          dc.send('internet')
+          return
+        }
+        direct = true
+        exchange?.stop()
+        clearTimeout(timer)
+        clearTimeout(recovery)
+        clearTimeout(timeout)
+        keepAlive = setInterval(keep, 20000)
+        void keep()
+        sound('connected')
+        void tune(sender.current, 720, 24, false)
+        const fingerprints = [
+          conn.localDescription,
+          conn.remoteDescription,
+        ].map(
+          (d) => d?.sdp.match(/a=fingerprint:sha-256 ([A-Fa-f0-9:]+)/i)?.[1],
+        )
+        if (fingerprints.every(Boolean))
+          void crypto.subtle
+            .digest(
+              'SHA-256',
+              new TextEncoder().encode(fingerprints.sort().join('|')),
+            )
+            .then(
+              (hash) =>
+                !internet &&
+                code(
+                  Array.from(new Uint8Array(hash).slice(0, 12), (n) =>
+                    n.toString(16).padStart(2, '0'),
+                  )
+                    .join('')
+                    .match(/.{4}/g)!
+                    .join(' '),
+                ),
+            )
+        dc.send(visual.current ? 'video' : 'audio')
+        if (mic.current?.enabled === false) dc.send('muted')
+        setStatus('Connected')
+      }
+
+      function openDirect() {
+        const conn = (pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' },
+          ],
+          bundlePolicy: 'max-bundle',
+        }))
+        connection.current = conn
+        exchange = candidateExchange(conn, async (rows) => {
+          if (!call || gone) return
+          const sdp = await encrypt(me, peer, 'call-ice:' + call, rows)
+          if (!gone && !direct && !requested)
+            await api('candidates', { call, sdp })
+        })
+        const dc = (channel.current = conn.createDataChannel('controls', {
+          negotiated: true,
+          id: 0,
+        }))
+        dc.onopen = () => connected(conn, dc)
+        dc.onmessage = (e) => {
+          if (e.data === 'bye') end()
+          else if (e.data === 'internet') switchToInternet()
+          else if (e.data === 'muted' || e.data === 'unmuted')
+            quiet(e.data === 'muted')
+          else showVideo(e.data === 'video')
+        }
+        dc.onclose = () => {
+          if (direct) switchToInternet()
+        }
+        conn.onconnectionstatechange = () => {
+          if (gone || requested) return
+          clearTimeout(recovery)
+          if (conn.connectionState === 'failed') switchToInternet()
+          if (conn.connectionState === 'disconnected') {
+            setStatus('Reconnecting…')
+            recovery = setTimeout(switchToInternet, 1500)
+          }
+          if (conn.connectionState === 'connected' && direct)
+            setStatus('Connected')
+        }
+        conn.ontrack = ({ track, receiver }) => {
+          // A small target is a hint. The browser retains its own safety minimum.
+          try {
+            if ('jitterBufferTarget' in receiver)
+              (
+                receiver as RTCRtpReceiver & { jitterBufferTarget: number }
+              ).jitterBufferTarget = track.kind === 'audio' ? 20 : 40
+          } catch {}
+          // Play voice independently so it never waits for a camera keyframe.
+          if (track.kind === 'audio' && audio.current) {
+            audio.current.srcObject = new MediaStream([track])
+            audio.current
+              .play()
+              .then(() => block(false))
+              .catch(() => block(true))
+          } else if (track.kind === 'video' && remote.current) {
+            remote.current.srcObject = new MediaStream([track])
+          }
+        }
+        return conn
       }
       let lastBatch = ''
       async function apply(status: Status) {
         const packet = status?.candidates
         if (
           gone ||
-          established ||
+          direct ||
+          requested ||
           !packet ||
           packet === lastBatch ||
-          !conn.remoteDescription
+          !pc?.remoteDescription
         )
           return
-        const batch = await decrypt(
-          me,
-          peer,
-          peer.id,
-          'call-ice:' + call,
-          packet,
-        )
-        await routes.apply(batch)
-        lastBatch = packet
+        try {
+          const batch = await decrypt(
+            me,
+            peer,
+            peer.id,
+            'call-ice:' + call,
+            packet,
+          )
+          await exchange?.apply(batch)
+          lastBatch = packet
+        } catch {
+          // A missing direct candidate doesn't invalidate the authenticated answer.
+        }
       }
-      function connecting() {
-        setStatus('Connecting…')
+
+      // An empty, encrypted description requests internet transport. It keeps
+      // device verification and media keys independent of WebRTC availability.
+      async function prepare(offer?: string) {
+        if (requested || offer === '' || gone) return ''
+        return directDescription(async () => {
+          const conn = openDirect()
+          if (offer)
+            await conn.setRemoteDescription({ type: 'offer', sdp: offer })
+          if (gone || pc !== conn) return ''
+          const tx = await attachMedia(conn, mic.current!, visual.current)
+          if (gone || pc !== conn) return ''
+          sender.current = tx
+          return await description(conn, !!incoming)
+        }, stopDirect)
+      }
+      function connecting(canTryDirect: boolean) {
+        answered = true
         clearTimeout(timeout)
-        timeout = setTimeout(fallback, incoming ? 7500 : 5500)
+        if (direct && !requested) return
+        if (!canTryDirect || requested) return switchToInternet()
+        setStatus('Connecting…')
+        timeout = setTimeout(switchToInternet, 1600)
       }
       if (incoming) {
         const offer = await api<Status>('status', { call })
         if (!offer?.sdp || gone) return end('Call expired.')
-        await conn.setRemoteDescription({
-          type: 'offer',
-          sdp: await decrypt(me, peer, peer.id, 'call-offer', offer.sdp),
-        })
-        await apply(offer)
+        const remoteSdp = await decrypt(
+          me,
+          peer,
+          peer.id,
+          'call-offer',
+          offer.sdp,
+        )
+        const localSdp = await prepare(remoteSdp)
         if (gone) return
-        sender.current = await attachMedia(conn, mic.current!, visual.current)
-        const localSdp = await description(conn, true)
         mediaKeys = newVoiceKeys()
         const sdp = await encrypt(
           me,
@@ -423,12 +498,18 @@ export function Call({
           mediaKeys,
         )
         if (gone) return
-        connecting()
         await api('answer', { call, sdp })
-        routes.start(localSdp)
+        if (gone) {
+          await api('end', { call })
+          return
+        }
+        connecting(!!localSdp)
+        exchange?.start(localSdp)
+        await apply(offer)
       } else {
-        sender.current = await attachMedia(conn, mic.current, visual.current)
-        const localSdp = await description(conn, false)
+        const localSdp = await prepare()
+        sentOffer = !!localSdp
+        if (gone) return
         const sdp = await encrypt(me, peer, 'call-offer', localSdp)
         if (gone) return
         call = (
@@ -438,55 +519,55 @@ export function Call({
           await api('end', { call })
           return
         }
-        routes.start(localSdp)
+        exchange?.start(localSdp)
         setStatus('Ringing…')
         timeout = setTimeout(() => end('No answer.'), 46000)
       }
       let failures = 0
+      const polling = () => !gone && !direct && !backup.current
       const poll = async () => {
-        if (gone || established) return
+        if (!polling()) return
         let result: Status
         try {
-          result = await api<Status>(
-            conn.remoteDescription ? 'routes' : 'status',
-            { call },
-          )
+          result = await api<Status>(answered ? 'routes' : 'status', { call })
           failures = 0
         } catch (e) {
-          if (gone || established) return
+          if (!polling()) return
           if (++failures > 3) throw e
           timer = setTimeout(() => poll().catch(fail), 500 * failures)
           return
         }
-        if (gone || established) return
+        if (!polling()) return
         if (!result) {
-          // The other endpoint may already have opened the data channel.
-          if (!conn.remoteDescription) return end('Call declined or expired.')
+          if (!answered) return end('Call declined or expired.')
           return
         }
-        if (!incoming && !conn.remoteDescription && result.sdp) {
-          connecting()
-          await conn.setRemoteDescription({
-            type: 'answer',
-            sdp: await decrypt(
-              me,
-              peer,
-              peer.id,
-              'call-answer:' + call,
-              result.sdp,
-              (keys) => {
-                mediaKeys = keys
-              },
-            ),
-          })
-        }
-        if (result.link && conn.remoteDescription) fallback()
-        await apply(result)
-        if (!gone && !established)
-          timer = setTimeout(
-            () => poll().catch(fail),
-            conn.remoteDescription ? 350 : 420,
+        if (!answered && result.sdp) {
+          const answer = await decrypt(
+            me,
+            peer,
+            peer.id,
+            'call-answer:' + call,
+            result.sdp,
+            (keys) => {
+              mediaKeys = keys
+            },
           )
+          if (gone) return
+          const attempt = !!(sentOffer && answer && pc && !result.link)
+          connecting(attempt)
+          if (attempt && pc && !requested) {
+            try {
+              await pc.setRemoteDescription({ type: 'answer', sdp: answer })
+            } catch {
+              switchToInternet()
+            }
+          }
+        }
+        if (result.link && answered) switchToInternet()
+        await apply(result)
+        if (polling())
+          timer = setTimeout(() => poll().catch(fail), answered ? 350 : 420)
       }
       await poll()
     }
@@ -562,7 +643,7 @@ export function Call({
   }
   async function change(kind: string, device?: string) {
     const tx = sender.current
-    if (!tx || switching) return
+    if ((!tx && !usingBackup) || switching) return
     switchDevice(true)
     let next: MediaStreamTrack | undefined
     try {
@@ -588,7 +669,7 @@ export function Call({
         next?.stop()
         return
       }
-      if (!usingBackup) await tx.replaceTrack(next || null)
+      if (!usingBackup) await tx!.replaceTrack(next || null)
       visual.current?.stop()
       visual.current = next
       if (next && kind === 'camera')
@@ -658,7 +739,7 @@ export function Call({
             <Lock />
             {status === 'Connected'
               ? usingBackup
-                ? 'Encrypted · Backup'
+                ? 'Encrypted · Internet'
                 : 'End-to-end encrypted'
               : remoteVideo
                 ? status
@@ -699,7 +780,7 @@ export function Call({
           </span>
           {quality && status === 'Connected' && (
             <small className="callQuality">
-              <Wifi />
+              <Radio />
               {path && path + ' · '}
               {quality}
             </small>
@@ -710,14 +791,23 @@ export function Call({
         <section className="deviceSheet">
           <h3>Call settings</h3>
           <div className="routeStatus">
-            <Wifi />{' '}
-            {path && status === 'Connected'
-              ? path + ' · ' + quality + ' · '
-              : ''}
+            {internetRequested ? <Globe /> : <Radio />}
             {usingBackup
-              ? 'FuZion backup · reduced video quality'
-              : 'Direct WebRTC'}
+              ? 'FuZion internet · reduced video quality'
+              : internetRequested
+                ? 'Internet route selected'
+                : status === 'Connected'
+                  ? 'Direct connection' + (quality ? ' · ' + quality : '')
+                  : 'Automatic · direct or internet'}
           </div>
+          {!internetRequested && (
+            <button
+              className="internetRoute"
+              onClick={() => switchRoute.current?.()}
+            >
+              <Globe size={16} /> Use internet
+            </button>
+          )}
           {(['audioinput', 'audiooutput', 'videoinput'] as const).map(
             (k, i) => {
               const label = ['Microphone', 'Speakers', 'Camera'][i]
@@ -760,7 +850,7 @@ export function Call({
               )
             },
           )}
-          {!usingBackup && (
+          {!internetRequested && (
             <>
               <label>
                 Screen sharing resolution

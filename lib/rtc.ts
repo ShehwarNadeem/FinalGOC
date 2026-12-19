@@ -1,3 +1,26 @@
+// Allow signalling to proceed over HTTPS even if the browser never finishes
+// preparing WebRTC. An empty description is encrypted like a normal offer.
+export async function directDescription(
+  prepare: () => Promise<string>,
+  discard: () => void,
+  deadline = 2400,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const limit = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve(''), deadline)
+    })
+    const result = await Promise.race([prepare(), limit])
+    if (result) return result
+  } catch {
+    // WebRTC may be disabled or incompatible with the remote device.
+  } finally {
+    clearTimeout(timer)
+  }
+  discard()
+  return ''
+}
+
 // The answering peer must reuse the offered transceivers to avoid one-way media.
 export async function attachMedia(
   pc: RTCPeerConnection,
