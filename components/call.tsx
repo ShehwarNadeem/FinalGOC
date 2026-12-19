@@ -21,6 +21,7 @@ import {
 import { backupCall } from '@/lib/backup-call'
 import { newVoiceKeys, VoiceKeys } from '@/lib/media-packets'
 import { Avatar } from './lobby'
+import type { Stream } from './live-chat'
 import { deviceList, encrypt, decrypt } from '@/lib/private-chat'
 import { api, Person } from '@/lib/social'
 import {
@@ -133,7 +134,9 @@ export function Call({
   me,
   session,
   finish,
+  stream,
 }: {
+  stream?: Stream
   me: string
   session: Session
   finish: (reason?: string) => void
@@ -238,9 +241,11 @@ export function Call({
     const end = (reason?: string) => {
       if (!gone) finish(reason)
     }
+    let detach: (() => void) | undefined
     const stop = () => {
       if (gone) return
       gone = true
+      detach?.()
       clearTimeout(timer)
       clearTimeout(timeout)
       clearTimeout(recovery)
@@ -537,7 +542,7 @@ export function Call({
         if (direct && !requested) return
         if (!canTryDirect || requested) return switchToInternet()
         setStatus('Connecting…')
-        timeout = setTimeout(switchToInternet, 1600)
+        timeout = setTimeout(switchToInternet, 850)
       }
       if (incoming) {
         const offer = await api<Status>('status', { call })
@@ -586,9 +591,11 @@ export function Call({
         setStatus('Ringing…')
         timeout = setTimeout(() => end('No answer.'), 46000)
       }
-      let failures = 0
+      let failures = 0,
+        reading = false,
+        wake = false
       const polling = () => !gone && !direct && !backup.current
-      const poll = async () => {
+      const read = async () => {
         if (!polling()) return
         let result: Status
         try {
@@ -632,6 +639,33 @@ export function Call({
         if (polling())
           timer = setTimeout(() => poll().catch(fail), answered ? 350 : 420)
       }
+      async function poll() {
+        if (reading) {
+          wake = true
+          return
+        }
+        reading = true
+        clearTimeout(timer)
+        try {
+          await read()
+        } finally {
+          reading = false
+          if (wake && polling()) {
+            wake = false
+            clearTimeout(timer)
+            timer = setTimeout(() => poll().catch(fail), 0)
+          }
+        }
+      }
+      const signal: Parameters<Stream['listeners']['add']>[0] = (e) => {
+        if (e.event !== 'call' || e.id !== call || gone) return
+        if (e.phase === 'end') return end()
+        if (e.phase === 'answer' && !answered) void poll().catch(fail)
+      }
+      if (!gone) {
+        stream?.listeners.add(signal)
+        detach = () => stream?.listeners.delete(signal)
+      }
       await poll()
     }
     void start().catch(fail)
@@ -640,7 +674,7 @@ export function Call({
       window.removeEventListener('pagehide', stop)
       stop()
     }
-  }, [finish, incoming, peer, video, me])
+  }, [finish, incoming, peer, video, me, stream])
   function display(h: number, f: number) {
     return {
       width: { ideal: Math.round((h * 16) / 9), max: Math.round((h * 16) / 9) },

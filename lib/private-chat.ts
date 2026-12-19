@@ -37,6 +37,32 @@ function identity(id: string) {
   identities.set(id, task)
   return task
 }
+// Diary entries stay on this browser and are sealed to this profile's local key.
+export async function diaryEntry(
+  me: string,
+  day: string,
+  save?: { text: string; mood: string },
+) {
+  const pair = await identity(me)
+  const key = 'fuzion-diary:' + me + ':' + day
+  if (save) {
+    localStorage.setItem(
+      key,
+      seal(pair, [encode(pair.publicKey)], { ...save, day }),
+    )
+    return save
+  }
+  const stored = localStorage.getItem(key)
+  if (!stored) return { text: '', mood: '' }
+  const value = unseal(pair, stored)
+  if (
+    value.day !== day ||
+    typeof value.text !== 'string' ||
+    typeof value.mood !== 'string'
+  )
+    throw Error('Invalid entry')
+  return { text: value.text as string, mood: value.mood as string }
+}
 const registrations = new Map<string, Promise<void>>()
 export function register(id: string) {
   const task =

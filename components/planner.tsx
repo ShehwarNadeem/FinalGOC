@@ -13,7 +13,10 @@ import {
   Check,
   Trash2,
   Edit3,
+  Gamepad2,
+  BookOpen,
 } from 'lucide-react'
+import { Diary } from './diary'
 import { sound } from '@/lib/sound'
 import { z } from 'zod'
 
@@ -25,6 +28,7 @@ const kinds = [
   'Water',
   'Stretch',
   'Notes',
+  'Gaming',
 ] as const
 const icons = {
   Alarm: AlarmClock,
@@ -34,6 +38,7 @@ const icons = {
   Water: Droplets,
   Stretch: StretchHorizontal,
   Notes: StickyNote,
+  Gaming: Gamepad2,
 }
 const schema = z.object({
   id: z.string(),
@@ -46,13 +51,25 @@ type Task = z.infer<typeof schema>
 export function Planner({
   storage,
   visible,
+  dev,
+  me,
 }: {
+  me: string
+  dev: boolean
   storage: string
   visible: boolean
 }) {
   const [items, list] = useState<Task[]>([]),
     [now, clock] = useState(Date.now)
   const [kind, choose] = useState<Task['kind']>('Reminder')
+  const [diary, openDiary] = useState(false)
+  useEffect(() => {
+    if (!dev) {
+      choose('Gaming')
+      edit(null)
+      openDiary(false)
+    }
+  }, [dev])
   const [error, warn] = useState(''),
     [note, edit] = useState<Task | null>(null)
   const [sounded, mark] = useState('')
@@ -133,167 +150,196 @@ export function Planner({
               <button
                 key={k}
                 onClick={() => {
+                  openDiary(false)
                   choose(k)
                   edit(null)
                   warn('')
                   sound('switch')
                 }}
-                aria-pressed={kind === k}
+                aria-pressed={!diary && kind === k}
               >
                 <Symbol />
                 {k}
               </button>
             )
           })}
-        </div>
-        <form
-          className="productForm"
-          key={kind + (note?.id || '')}
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = new FormData(e.currentTarget)
-            const name = String(form.get('text') || '').trim()
-            const minutes = Number(form.get('minutes')) * 60000
-            let due = kind === 'Notes' ? 0 : Date.now() + minutes
-            if (kind === 'Alarm') {
-              const date = new Date()
-              const [h, m] = String(form.get('time')).split(':').map(Number)
-              date.setHours(h, m, 0, 0)
-              if (date.getTime() <= Date.now()) date.setDate(date.getDate() + 1)
-              due = date.getTime()
-            }
-            if (kind === 'Reminder')
-              due = new Date(String(form.get('date'))).getTime()
-            if (kind !== 'Notes' && !(due > Date.now())) {
-              warn('Choose a future time.')
-              return
-            }
-            if (!name && ['Reminder', 'Notes'].includes(kind)) {
-              warn('Enter some text first.')
-              return
-            }
-            const task = {
-              id: note?.id || crypto.randomUUID(),
-              kind,
-              name:
-                name ||
-                {
-                  Coffee: 'Time for coffee',
-                  Water: 'Drink some water',
-                  Stretch: 'Stand up and stretch',
-                  Alarm: 'Alarm',
-                  Timer: 'Time is up',
-                  Notes: '',
-                  Reminder: '',
-                }[kind],
-              due,
-              repeat: recurring ? minutes : 0,
-            }
-            save([task, ...items.filter((i) => i.id !== task.id)])
-            edit(null)
-            e.currentTarget.reset()
-            sound('save')
-          }}
-        >
-          <h3>
-            <Icon />
-            {kind}
-          </h3>
-          {kind === 'Notes' ? (
-            <textarea
-              name="text"
-              required
-              placeholder="Write a note"
-              rows={4}
-              defaultValue={note?.name}
-            />
-          ) : (
-            <input
-              name="text"
-              placeholder={
-                kind === 'Reminder' ? 'Remind me to…' : 'Label (optional)'
-              }
-              maxLength={120}
-            />
-          )}
-          {kind === 'Alarm' ? (
-            <label>
-              Next occurrence
-              <input name="time" type="time" required />
-            </label>
-          ) : kind === 'Reminder' ? (
-            <label>
-              Date and time
-              <input type="datetime-local" name="date" required />
-            </label>
-          ) : (
-            kind !== 'Notes' && (
-              <label>
-                {recurring ? 'Repeat every (minutes)' : 'Minutes'}
-                <input
-                  name="minutes"
-                  type="number"
-                  min={1}
-                  max={1440}
-                  required
-                  defaultValue={
-                    kind === 'Timer' ? 25 : kind === 'Coffee' ? 120 : 45
-                  }
-                />
-              </label>
-            )
-          )}
-          <button className="primary">
-            {kind === 'Notes'
-              ? 'Save note'
-              : kind === 'Timer'
-                ? 'Start timer'
-                : 'Schedule'}
+          <button
+            aria-pressed={diary}
+            onClick={() => {
+              openDiary(true)
+              sound('switch')
+            }}
+          >
+            <BookOpen />
+            Diary
           </button>
-          {error && <p role="alert">{error}</p>}
-        </form>
-        <small>
-          Stored on this browser. Keep FuZion open for alerts. Sleeping devices
-          can delay reminders.
-        </small>
-        {items.map((i) => {
-          const Item = icons[i.kind]
-          const seconds = Math.max(0, Math.ceil((i.due - now) / 1000))
-          return (
-            <div key={i.id} className="taskRow">
-              <Item />
-              <span>
-                {i.name}
-                <small>
-                  {i.kind === 'Timer'
-                    ? Math.floor(seconds / 60) +
-                      ':' +
-                      String(seconds % 60).padStart(2, '0')
-                    : i.due
-                      ? new Date(i.due).toLocaleString() +
-                        (i.repeat
-                          ? ' · Every ' + i.repeat / 60000 + ' min'
-                          : '')
-                      : 'Note'}
-                </small>
-              </span>
-              {i.kind === 'Notes' && (
-                <button
-                  aria-label="Edit note"
-                  onClick={() => {
-                    choose('Notes')
-                    edit(i)
-                  }}
-                >
-                  <Edit3 />
-                </button>
+        </div>
+        <div hidden={!diary}>
+          <Diary me={me} active={diary && visible} />
+        </div>
+        {!diary && (
+          <>
+            <form
+              className="productForm"
+              key={kind + (note?.id || '')}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = new FormData(e.currentTarget)
+                const name = String(form.get('text') || '').trim()
+                const minutes = Number(form.get('minutes')) * 60000
+                let due = kind === 'Notes' ? 0 : Date.now() + minutes
+                if (kind === 'Alarm') {
+                  const date = new Date()
+                  const [h, m] = String(form.get('time')).split(':').map(Number)
+                  date.setHours(h, m, 0, 0)
+                  if (date.getTime() <= Date.now())
+                    date.setDate(date.getDate() + 1)
+                  due = date.getTime()
+                }
+                if (kind === 'Reminder' || kind === 'Gaming')
+                  due = new Date(String(form.get('date'))).getTime()
+                if (kind !== 'Notes' && !(due > Date.now())) {
+                  warn('Choose a future time.')
+                  return
+                }
+                if (!name && ['Reminder', 'Notes'].includes(kind)) {
+                  warn('Enter some text first.')
+                  return
+                }
+                const task = {
+                  id: note?.id || crypto.randomUUID(),
+                  kind,
+                  name:
+                    name ||
+                    {
+                      Coffee: 'Time for coffee',
+                      Water: 'Drink some water',
+                      Stretch: 'Stand up and stretch',
+                      Alarm: 'Alarm',
+                      Timer: 'Time is up',
+                      Notes: '',
+                      Reminder: '',
+                      Gaming: 'Time to play',
+                    }[kind],
+                  due,
+                  repeat: recurring ? minutes : 0,
+                }
+                save([task, ...items.filter((i) => i.id !== task.id)])
+                edit(null)
+                e.currentTarget.reset()
+                sound('save')
+              }}
+            >
+              <h3>
+                <Icon />
+                {kind === 'Gaming' ? 'Gaming reminder' : kind}
+              </h3>
+              {kind === 'Notes' ? (
+                <textarea
+                  name="text"
+                  required
+                  placeholder="Write a note"
+                  rows={4}
+                  defaultValue={note?.name}
+                />
+              ) : (
+                <input
+                  name="text"
+                  placeholder={
+                    kind === 'Gaming'
+                      ? 'Game or session name'
+                      : kind === 'Reminder'
+                        ? 'Remind me to…'
+                        : 'Label (optional)'
+                  }
+                  maxLength={120}
+                />
               )}
-              <button aria-label={'Delete ' + i.kind} onClick={() => remove(i)}>
-                <Trash2 />
+              {kind === 'Alarm' ? (
+                <label>
+                  Next occurrence
+                  <input name="time" type="time" required />
+                </label>
+              ) : kind === 'Reminder' || kind === 'Gaming' ? (
+                <label>
+                  Date and time
+                  <input type="datetime-local" name="date" required />
+                </label>
+              ) : (
+                kind !== 'Notes' && (
+                  <label>
+                    {recurring ? 'Repeat every (minutes)' : 'Minutes'}
+                    <input
+                      name="minutes"
+                      type="number"
+                      min={1}
+                      max={1440}
+                      required
+                      defaultValue={
+                        kind === 'Timer' ? 25 : kind === 'Coffee' ? 120 : 45
+                      }
+                    />
+                  </label>
+                )
+              )}
+              <button className="primary">
+                {kind === 'Notes'
+                  ? 'Save note'
+                  : kind === 'Timer'
+                    ? 'Start timer'
+                    : kind === 'Gaming'
+                      ? 'Schedule gaming reminder'
+                      : 'Schedule'}
               </button>
-            </div>
-          )
-        })}
+              {error && <p role="alert">{error}</p>}
+            </form>
+            <small>
+              Stored on this browser. Keep FuZion open for alerts. Sleeping
+              devices can delay reminders.
+            </small>
+            {items.map((i) => {
+              const Item = icons[i.kind]
+              const seconds = Math.max(0, Math.ceil((i.due - now) / 1000))
+              return (
+                <div key={i.id} className="taskRow">
+                  <Item />
+                  <span>
+                    {i.name}
+                    <small>
+                      {i.kind === 'Timer'
+                        ? Math.floor(seconds / 60) +
+                          ':' +
+                          String(seconds % 60).padStart(2, '0')
+                        : i.due
+                          ? new Date(i.due).toLocaleString() +
+                            (i.repeat
+                              ? ' · Every ' + i.repeat / 60000 + ' min'
+                              : '')
+                          : 'Note'}
+                    </small>
+                  </span>
+                  {i.kind === 'Notes' && (
+                    <button
+                      aria-label="Edit note"
+                      onClick={() => {
+                        choose('Notes')
+                        edit(i)
+                      }}
+                    >
+                      <Edit3 />
+                    </button>
+                  )}
+                  <button
+                    aria-label={'Delete ' + i.kind}
+                    onClick={() => remove(i)}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              )
+            })}
+          </>
+        )}
       </div>
     </>
   )

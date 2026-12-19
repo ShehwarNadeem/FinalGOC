@@ -226,6 +226,8 @@ export function backupCall(options: BackupOptions) {
   }, 800)
   const camera = setInterval(picture, 240)
   async function start() {
+    // Request a one-use seat while the browser loads the microphone processor.
+    void connect()
     await ctx.audioWorklet.addModule('/fuzion-voice.js')
     if (closed) return
     capture = new AudioWorkletNode(ctx, 'fuzion-voice', {
@@ -238,7 +240,6 @@ export function backupCall(options: BackupOptions) {
     }
     capture.connect(ctx.destination)
     replaceMic(mic)
-    await connect()
   }
   void start().catch(() => {
     if (!closed)

@@ -2,10 +2,18 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { api, Thread, ChatMessage } from '@/lib/social'
 import { Device, primeDevices, readable } from '@/lib/private-chat'
-import { ChatWindows } from '@/lib/chat-window'
+import { ChatWindows, newestBatches } from '@/lib/chat-window'
 import { target } from './conversation'
 
 type LiveEvent =
+  | {
+      event: 'call'
+      phase: 'ring' | 'answer' | 'end'
+      thread: string
+      caller: string
+      id: string
+      video: boolean
+    }
   | { event: 'message'; thread: string; message: ChatMessage }
   | { event: 'delete'; thread: string; id: number }
   | {
@@ -44,7 +52,7 @@ function page(me: string, t: Thread) {
   return task
 }
 export function warmChat(me: string, t: Thread) {
-  if (!memory.read(me + ':' + t.id) && pending.size < 2)
+  if (!memory.read(me + ':' + t.id) && pending.size < 3)
     void page(me, t).catch(() => {})
 }
 
@@ -111,16 +119,21 @@ export function useLiveChat(
         return true
       })
       if (!fresh.length) return
-      const readableRows = await Promise.all(
-        fresh.map((m) => readable(me, chat, m)),
-      )
-      // An older batch must never overwrite a newer delete or delay a live event.
-      const current = readableRows.filter((m, i) => {
-        if (processed.current.get(m.id) !== fresh[i].text) return false
-        if (m.locked) processed.current.delete(m.id)
-        return true
-      })
-      if (current.length) merge(current)
+      // Paint the visible tail first, then yield between older batches.
+      const batches = newestBatches(fresh)
+      for (const part of batches) {
+        const readableRows = await Promise.all(
+          part.map((m) => readable(me, chat, m)),
+        )
+        const current = readableRows.filter((m, i) => {
+          if (processed.current.get(m.id) !== part[i].text) return false
+          if (m.locked) processed.current.delete(m.id)
+          return true
+        })
+        if (current.length) merge(current)
+        if (part !== batches.at(-1))
+          await new Promise((resolve) => setTimeout(resolve, 0))
+      }
     },
     [me, chat, key, merge],
   )
@@ -185,7 +198,7 @@ export function useLiveChat(
               : document.hidden
                 ? 8000
                 : stream.connected && !initial
-                  ? 6000
+                  ? 3000
                   : 550,
           )
           again = false
@@ -193,7 +206,8 @@ export function useLiveChat(
       }
     }
     function listen(event: LiveEvent) {
-      if (event.thread && event.thread !== chat.id) return
+      if (event.event === 'call' || (event.thread && event.thread !== chat.id))
+        return
       if (event.event === 'typing') {
         if (event.author === me) return
         clearTimeout(timeout.current)

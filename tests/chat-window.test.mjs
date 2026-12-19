@@ -1,8 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ChatWindows } from '../lib/chat-window.ts'
+import { ChatWindows, newestBatches } from '../lib/chat-window.ts'
 
 const message = (id) => ({ id, text: 'fz1:example', sticker: true })
+
+test('chat opens with the newest ten messages, without gaps on partial pages', () => {
+  const page = Array.from({ length: 23 }, (_, i) => message(i + 1))
+  const batches = newestBatches(page)
+  assert.deepEqual(batches[0], page.slice(-10))
+  assert.deepEqual(batches.reverse().flat(), page)
+  assert.deepEqual(newestBatches([]), [])
+})
 
 test('an instant live message does not hide a gap in the next database read', () => {
   const chats = new ChatWindows()

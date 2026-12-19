@@ -58,7 +58,7 @@ export async function description(pc: RTCPeerConnection, answer: boolean) {
       const changed = () => {
         if (pc.iceGatheringState === 'complete') done()
       }
-      const timer = setTimeout(done, 450)
+      const timer = setTimeout(done, 100)
       pc.addEventListener('icegatheringstatechange', changed)
       changed()
     })

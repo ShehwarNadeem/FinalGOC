@@ -26,6 +26,7 @@ import {
 import Image from 'next/image'
 import { api, Person, Thread, Snapshot } from '@/lib/social'
 import { sound } from '@/lib/sound'
+import { Companion, Scenery } from './scenery'
 import {
   Dialog,
   DialogContent,
@@ -82,6 +83,7 @@ export function ThreadLabel({ item }: { item: Thread }) {
 }
 
 type LobbyProps = {
+  warm: (t: Thread) => void
   discover: () => void
   dev: boolean
   integrations: () => void
@@ -97,6 +99,7 @@ type LobbyProps = {
   pinIds: string[]
 }
 export function Lobby({
+  warm,
   discover,
   dev,
   integrations,
@@ -112,6 +115,15 @@ export function Lobby({
   pinIds,
 }: LobbyProps) {
   const [view, selectView] = useState('Recent')
+  const scenes = ['Moonrise', 'Neon highway', 'Cherry dusk']
+  const [scene, setScene] = useState(0)
+  const sceneKey = 'fuzion-scene-' + me.id
+  useEffect(() => {
+    try {
+      const index = Number(localStorage.getItem(sceneKey))
+      if (index === 1 || index === 2) setScene(index)
+    } catch {}
+  }, [sceneKey])
   const active = data.friends.filter((t) => t.activity)
   const recent = [...data.friends, ...data.communities]
     .filter((t) => t.latest)
@@ -140,6 +152,8 @@ export function Lobby({
   return (
     <div className="lobby">
       <div className="horizon">
+        {!dev && scene !== 0 && <Scenery city={scene === 1} />}
+        {dev && <Companion />}
         <div className="heroCopy">
           <div className="eyebrow">
             <span className="pulse" />
@@ -199,6 +213,27 @@ export function Lobby({
           </div>
         </div>
         {!dev && (
+          <div className="scenePicker" role="group" aria-label="Gamer artwork">
+            {scenes.map((name, i) => (
+              <button
+                key={name}
+                title={name}
+                aria-label={name}
+                aria-pressed={i === scene}
+                onClick={() => {
+                  setScene(i)
+                  sound('switch')
+                  try {
+                    localStorage.setItem(sceneKey, String(i))
+                  } catch {}
+                }}
+              >
+                <span />
+              </button>
+            ))}
+          </div>
+        )}
+        {!dev && (
           <div className="stardust" aria-hidden>
             <i />
             <i />
@@ -250,7 +285,13 @@ export function Lobby({
           </h3>
           <div>
             {pinned.map((t) => (
-              <button key={t.id} onClick={() => pick(t)}>
+              <button
+                key={t.id}
+                onPointerEnter={() => warm(t)}
+                onPointerDown={() => warm(t)}
+                onFocus={() => warm(t)}
+                onClick={() => pick(t)}
+              >
                 <Avatar p={t} />
                 <strong>{t.name}</strong>
               </button>
@@ -289,7 +330,13 @@ export function Lobby({
         ) : rooms.length ? (
           <div className="lobbyGrid">
             {rooms.map((t) => (
-              <button key={t.id} onClick={() => pick(t)}>
+              <button
+                key={t.id}
+                onPointerEnter={() => warm(t)}
+                onPointerDown={() => warm(t)}
+                onFocus={() => warm(t)}
+                onClick={() => pick(t)}
+              >
                 <ThreadLabel item={t} />
                 {t.community ? <Hash /> : <ChevronRight />}
               </button>

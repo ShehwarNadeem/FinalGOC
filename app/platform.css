@@ -31,18 +31,18 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
 .gateway .accessTools .installButton:not(.compactInstall) {
   color: #eeeaff;
 }
-[data-palette='Daylight'] .fz .sending small button,
-[data-palette='Daylight'] .workspace .messageMeta button:hover,
-[data-palette='Daylight'] .workspace .projectItem [aria-pressed='true'] {
+[data-tone='light'] .fz .sending small button,
+[data-tone='light'] .workspace .messageMeta button:hover,
+[data-tone='light'] .workspace .projectItem [aria-pressed='true'] {
   color: #a11c42;
 }
-[data-palette='Daylight'] .productGrid button:nth-child(3n + 1) svg {
+[data-tone='light'] .productGrid button:nth-child(3n + 1) svg {
   color: #994115;
 }
-[data-palette='Daylight'] .productGrid button:nth-child(3n + 2) svg {
+[data-tone='light'] .productGrid button:nth-child(3n + 2) svg {
   color: var(--tint);
 }
-[data-palette='Daylight'] .miniMusic button.restore {
+[data-tone='light'] .miniMusic button.restore {
   color: #056537;
 }
 .guideSteps {

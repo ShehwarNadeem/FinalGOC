@@ -50,47 +50,57 @@ export function Integrations({
     <section
       hidden={!open}
       className="dock"
-      aria-label="Developer integrations"
+      aria-label={dev ? 'Developer integrations' : 'Gaming planner'}
     >
       <div className="dockHead">
         <Blocks />
-        <h2>Integrations</h2>
-        <button aria-label="Minimize integrations" onClick={close}>
+        <h2>{dev ? 'Integrations' : 'Gaming planner'}</h2>
+        <button
+          aria-label={dev ? 'Minimize integrations' : 'Close planner'}
+          onClick={close}
+        >
           <X />
         </button>
       </div>
-      <div className="dockTabs">
-        {tabs.map(([label, Icon], i) => (
-          <button
-            key={label}
-            aria-pressed={tab === i}
-            onClick={(e) => {
-              e.currentTarget
-                .closest('.dock')
-                ?.querySelector('.dockBody')
-                ?.scrollTo?.(0, 0)
-              select(i)
-              sound('switch')
-            }}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </div>
+      {dev && (
+        <div className="dockTabs">
+          {tabs.map(([label, Icon], i) => (
+            <button
+              key={label}
+              aria-pressed={tab === i}
+              onClick={(e) => {
+                e.currentTarget
+                  .closest('.dock')
+                  ?.querySelector('.dockBody')
+                  ?.scrollTo?.(0, 0)
+                select(i)
+                sound('switch')
+              }}
+            >
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="dockBody">
-        <div hidden={tab !== 0}>
+        <div hidden={!dev || tab !== 0}>
           <Projects storage={key} />
         </div>
-        <div hidden={tab !== 1}>
+        <div hidden={!dev || tab !== 1}>
           <SpotifyPanel storage={key} />
         </div>
-        <div hidden={tab !== 2}>
+        <div hidden={!dev || tab !== 2}>
           <JsonTools />
           <ToolLinks storage={key + 'shortcuts'} />
         </div>
-        <div hidden={tab !== 3}>{dev && <AIChat />}</div>
-        <Planner storage={key + 'planner'} visible={tab === 4} />
+        <div hidden={!dev || tab !== 3}>{dev && <AIChat />}</div>
+        <Planner
+          me={id}
+          storage={key + 'planner'}
+          visible={!dev || tab === 4}
+          dev={dev}
+        />
       </div>
     </section>
   )

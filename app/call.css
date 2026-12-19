@@ -19,7 +19,7 @@
     0 3px 10px #0001,
     inset 0 1px #ffffff21;
 }
-[data-palette='Daylight'] .workspace .incomingCall {
+[data-tone='light'] .workspace .incomingCall {
   --decline: #ac173d;
 }
 .callerIdentity {

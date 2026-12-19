@@ -15,6 +15,8 @@ const display = Space_Grotesk({ subsets: ['latin'], variable: '--display' })
 export const metadata: Metadata = {
   title: 'FuZion',
   applicationName: 'FuZion',
+  viewport:
+    'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
   themeColor: '#101222',
   appleWebApp: { capable: true, title: 'FuZion', statusBarStyle: 'default' },
   other: { 'mobile-web-app-capable': 'yes' },

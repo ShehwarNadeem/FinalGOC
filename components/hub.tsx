@@ -35,7 +35,6 @@ import {
 import {
   api,
   topics,
-  stickers,
   Person,
   Thread,
   Snapshot,
@@ -60,7 +59,7 @@ import {
   verification,
 } from '@/lib/private-chat'
 import { useLiveChat, useInboxStream, warmChat, Stream } from './live-chat'
-import { Spark } from './spark'
+import { Spark, StickerTray } from './spark'
 import { ProfileMenu, SessionTimer } from './workspace'
 import { Discovery } from './discovery'
 import { Integrations } from './integrations'
@@ -117,7 +116,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
       document.removeEventListener('visibilitychange', mark)
     }
   }, [me.id])
-  const [dev, setDev] = useState(false)
+  const [dev, setDev] = useState(true)
   const [sidebar, setSidebar] = useState('normalRail')
   const [mobile, setMobile] = useState(false)
   const [drawer, setDrawer] = useState(false)
@@ -136,7 +135,6 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
         location.search.includes('spotify=return') ||
         sessionStorage.getItem('spotify-returning') === 'yes'
       sessionStorage.removeItem('spotify-returning')
-      setDev(returning || localStorage.getItem(prefKey) === 'dev')
       if (returning) setTools(true)
       const width = localStorage.getItem(prefKey + '-rail')
       if (width === 'hiddenRail' || width === 'wideRail') setSidebar(width)
@@ -149,9 +147,6 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
     setDev(value)
     setTools(false)
     setDrawer(false)
-    try {
-      localStorage.setItem(prefKey, value ? 'dev' : 'gamer')
-    } catch {}
   }
   function rail(value: string) {
     setSidebar(value)
@@ -485,6 +480,25 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
     previous.current = next
     setData(next)
   })
+  useEffect(() => {
+    const receive: Parameters<typeof stream.listeners.add>[0] = (e) => {
+      if (e.event !== 'call' || e.caller === me.id || e.thread !== e.caller)
+        return
+      const prior = previous.current
+      if (!prior || (e.phase !== 'ring' && prior.ring?.id !== e.id)) return
+      seq.current++
+      const ring =
+        e.phase === 'ring'
+          ? { id: e.id, caller: e.caller, video: e.video }
+          : null
+      previous.current = { ...prior, ring }
+      setData((d) => ({ ...d, ring }))
+    }
+    stream.listeners.add(receive)
+    return () => {
+      stream.listeners.delete(receive)
+    }
+  }, [stream, me.id])
   const warmed = useRef(false)
   useEffect(() => {
     if (!loaded || warmed.current || !all.length) return
@@ -495,8 +509,8 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
     )
       return
     for (const item of all
-      .filter((t) => t.latest && t.id !== active.current?.id)
-      .slice(0, 2))
+      .filter((t) => t.id !== active.current?.id)
+      .slice(0, 3))
       warmChat(me.id, item)
   }, [loaded, all, me.id])
   const current = all.find((t) => t.id === thread?.id) || thread
@@ -515,7 +529,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
         dev ? 'developer' : 'gamer',
         sidebar,
         drawer ? 'drawer' : '',
-        dev && tools ? 'docked' : '',
+        tools ? 'docked' : '',
       ].join(' ')}
     >
       {user && (
@@ -566,25 +580,23 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
           {[false, true].map((g) => (
             <button
               key={String(g)}
-              aria-pressed={groups === g}
+              aria-pressed={!tools && groups === g}
               onClick={() => switchTab(g)}
             >
               {g ? <Orbit /> : <Users />}
               {g ? 'Communities' : 'Friends'}
             </button>
           ))}
-          {dev && (
-            <button
-              aria-pressed={tools}
-              onClick={() => {
-                setDrawer(false)
-                setTools(!tools)
-              }}
-            >
-              <Blocks />
-              Integrations
-            </button>
-          )}
+          <button
+            aria-pressed={tools}
+            onClick={() => {
+              setDrawer(false)
+              setTools(!tools)
+            }}
+          >
+            {dev ? <Blocks /> : <Gamepad2 />}
+            {dev ? 'Integrations' : 'Planner'}
+          </button>
         </nav>
         <div className="tools">
           <button
@@ -680,6 +692,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
                 key={t.id}
                 aria-current={thread?.id === t.id}
                 onPointerDown={() => warmChat(me.id, t)}
+                onPointerEnter={() => warmChat(me.id, t)}
                 onFocus={() => warmChat(me.id, t)}
                 className="row"
                 onClick={() => {
@@ -754,6 +767,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
             />
           ) : (
             <Lobby
+              warm={(t) => warmChat(me.id, t)}
               discover={() => show('discover')}
               dev={dev}
               integrations={() => setTools(true)}
@@ -774,7 +788,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
           dev={dev}
           key={me.id}
           id={me.id}
-          open={dev && tools}
+          open={tools}
           close={() => setTools(false)}
         />
       </div>
@@ -936,7 +950,7 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
         </DialogContent>
       </Dialog>
       {session ? (
-        <Call me={me.id} session={session} finish={finish} />
+        <Call me={me.id} session={session} finish={finish} stream={stream} />
       ) : (
         data.ring &&
         caller && (
@@ -1064,13 +1078,51 @@ function Chat({
   const area = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   useEffect(() => {
+    const viewport = window.visualViewport
+    const frame = area.current?.closest<HTMLElement>('.workspace')
+    if (!viewport || !frame) return
+    let id = 0
+    const resize = () => {
+      cancelAnimationFrame(id)
+      id = requestAnimationFrame(() => {
+        if (
+          viewport.scale !== 1 ||
+          !frame.contains(document.activeElement) ||
+          !document.activeElement?.matches('.compose input') ||
+          window.innerHeight - viewport.height < 90
+        ) {
+          frame.style.removeProperty('--keyboard-height')
+          frame.style.removeProperty('--keyboard-top')
+        } else {
+          frame.style.setProperty('--keyboard-height', viewport.height + 'px')
+          frame.style.setProperty('--keyboard-top', viewport.offsetTop + 'px')
+        }
+        if (area.current && pinned.current)
+          area.current.scrollTop = area.current.scrollHeight
+      })
+    }
+    viewport.addEventListener('resize', resize)
+    viewport.addEventListener('scroll', resize)
+    frame.addEventListener('focusin', resize)
+    frame.addEventListener('focusout', resize)
+    return () => {
+      cancelAnimationFrame(id)
+      viewport.removeEventListener('resize', resize)
+      viewport.removeEventListener('scroll', resize)
+      frame.removeEventListener('focusin', resize)
+      frame.removeEventListener('focusout', resize)
+      frame.style.removeProperty('--keyboard-height')
+      frame.style.removeProperty('--keyboard-top')
+    }
+  }, [])
+  useEffect(() => {
     if (log.length) onOlder(log[0].id)
   }, [log, onOlder])
   const last = log.at(-1)?.id
   useEffect(() => {
     if (pinned.current && area.current)
       area.current.scrollTop = area.current.scrollHeight
-  }, [last, pending.length, typing])
+  }, [last, log.length, pending.length, typing])
   async function older() {
     try {
       const rows = await api<ChatMessage[]>('history', {
@@ -1354,14 +1406,7 @@ function Chat({
         />
       )}
       {picker && (
-        <div className="stickers">
-          <strong>FuZion · Spark</strong>
-          {stickers.map((s) => (
-            <button key={s} title={s} onClick={() => send(s, true)}>
-              <Spark mood={s} />
-            </button>
-          ))}
-        </div>
+        <StickerTray send={(s) => send(s, true)} close={() => toggle(false)} />
       )}
       <form
         className="compose"
@@ -1403,6 +1448,8 @@ function Chat({
         <input
           placeholder={'Message ' + thread.name}
           aria-label="Message"
+          onFocus={() => toggle(false)}
+          enterKeyHint="send"
           maxLength={2000}
           value={draft}
           onChange={(e) => type(e.target.value)}

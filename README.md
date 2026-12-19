@@ -11,9 +11,11 @@ phone. Messages and calls require an internet connection.
 
 ## Modes
 
-Select the gamepad or code icon in the header. Both modes share your chats,
-friends and communities. FuZion remembers the mode and sidebar width for your
-account in this browser. Click the timer for a break reminder.
+FuZion opens in Developer mode. Select the gamepad in the header for Gamer
+mode, or the code icon to return. Both modes share chats, friends and
+communities. The three buttons in the Gamer banner switch artwork. In the
+profile menu, open Settings to customize your palette and chat background.
+The smile button in chat opens Spark, Arcade, Dev and Paws stickers.
 
 Developer mode includes an Integrations panel.
 
@@ -21,8 +23,12 @@ Developer mode includes an Integrations panel.
   Cursor, Windsurf or PyCharm. Local launches require the desktop app and its URL
   handler. JetBrains Toolbox needs to know the PyCharm project by folder name.
   VS Code also supports GitHub links. Recent and Most opened count launch clicks.
-- Planner saves notes, alarms, timers, and reminders in this browser. Leave
-  FuZion open for reminders. Browser suspension can delay alerts.
+- Planner is also available directly from Gamer mode. Schedule gaming sessions,
+  alarms, timers and reminders here. Keep FuZion open for alerts. Browser
+  suspension can delay them. The diary saves one entry per date. Text and mood
+  are encrypted locally using your browser's device key. Dates remain visible
+  in browser storage. Entries stay on that device and clearing site data
+  removes them. Anyone with access to the signed-in browser can read them.
 - Spotify opens a floating mini player. Paste a track, album or playlist link for
   embedded playback, or link a profile for playback control and track search.
 - Format JSON locally and pin HTTPS shortcuts to your developer tools.
@@ -137,7 +143,7 @@ Each signed-in tab with conversations uses one PostgreSQL notification stream
 across direct messages and communities. Set `FUZION_DATABASE_URL_UNPOOLED` to the
 direct PostgreSQL URL for live events. Each stream uses one database connection.
 Polling covers reconnects. The initial inbox is rendered on the server. FuZion
-preloads the two most recent or pinned chats unless the browser requests data
+preloads up to three recent or pinned chats unless the browser requests data
 savings. Recent message pages stay in memory in their original wire format.
 Keep the deployment region in `vercel.json` close to the database.
 Deleting a message removes its stored content and attachment. Recipients may
@@ -147,7 +153,7 @@ have already saved copies.
 
 Callers can use different Wi-Fi networks or mobile data. Keep FuZion open
 on both devices. FuZion first tries direct WebRTC with Google and Cloudflare
-STUN. If setup fails, the direct path drops, or it takes more than 1.6 seconds
+STUN. If setup fails, the direct path drops, or it takes more than 850 ms
 to connect after answering, the app switches to an encrypted WebSocket through
 FuZion on Vercel. Either participant can select **Call settings → Use internet**
 to request this route for both devices. No TURN provider or extra account is

@@ -514,9 +514,6 @@ main.fz.developer {
   background: none;
   font-size: 13px;
 }
-.developer .work .feed {
-  background: none;
-}
 .developer .lobbyGrid {
   grid-template-columns: minmax(0, 1fr);
 }

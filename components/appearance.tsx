@@ -35,6 +35,7 @@ import {
 } from './ui/dialog'
 
 const storageKey = 'fuzion-appearance-v1'
+const lightThemes = ['Daylight', 'Linen', 'Glacier', 'Matcha']
 const themes = [
   'Aurora',
   'Lagoon',
@@ -45,10 +46,25 @@ const themes = [
   'Slate',
   'Pine',
   'Cobalt',
+  'Coral',
+  'Matcha',
+  'Nebula',
+  'Linen',
+  'Glacier',
+  'Cherry',
 ]
 const choices = {
   palette: themes,
-  wallpaper: ['Glow', 'Stars', 'Grid', 'Plain'],
+  wallpaper: [
+    'Glow',
+    'Stars',
+    'Grid',
+    'Plain',
+    'Prism',
+    'Waves',
+    'Dots',
+    'Orbit',
+  ],
   bubble: ['Classic', 'Round', 'Square'],
   textSize: ['Small', 'Medium', 'Large'],
   density: ['Relaxed', 'Compact'],
@@ -132,7 +148,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         colorInputBackground: read('sky'),
         colorInputText: read('ink'),
         colorPrimary: read('accent'),
-        colorDanger: prefs.palette === 'Daylight' ? '#aa2143' : '#ff899b',
+        colorDanger: lightThemes.includes(prefs.palette)
+          ? '#aa2143'
+          : '#ff899b',
       })
   }, [account, open, prefs.palette])
   const [reduced, setReduced] = useState(false)
@@ -188,6 +206,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     // Radix dialogs render outside the main app tree.
     for (const key of Object.keys(choices) as Option[])
       document.documentElement.dataset[key] = prefs[key]
+    document.documentElement.dataset.tone = lightThemes.includes(prefs.palette)
+      ? 'light'
+      : 'dark'
   }, [prefs])
 
   function change(next: Preferences) {
@@ -205,7 +226,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return (
       <fieldset className="choice">
         <legend>{label}</legend>
-        <div className={key === 'palette' ? 'swatches' : 'segments'}>
+        <div
+          className={
+            key === 'palette'
+              ? 'swatches'
+              : key === 'wallpaper'
+                ? 'segments wallpapers'
+                : 'segments'
+          }
+        >
           {choices[key].map((value) => {
             const selected = prefs[key] === value
             return (

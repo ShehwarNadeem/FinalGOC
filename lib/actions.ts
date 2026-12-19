@@ -180,7 +180,18 @@ export async function runAction(
       expires: { gt: now },
     }
     if (op === 'end') {
-      await db.call.deleteMany({ where: { id: call, OR: where.OR } })
+      const [ended] = await db.$queryRaw<
+        { friendshipId: string; caller: string }[]
+      >`
+        DELETE FROM "Call" WHERE id=${call} AND (caller=${me} OR callee=${me})
+        RETURNING "friendshipId",caller`
+      if (ended)
+        await publish(ended.friendshipId, {
+          event: 'call',
+          phase: 'end',
+          caller: ended.caller,
+          id: call,
+        }).catch(() => {})
       return ok()
     }
     // Keep an answered direct call eligible for a network handoff. Don't
@@ -203,6 +214,13 @@ export async function runAction(
         where: { ...where, callee: me, answer: null },
         data: { answer: sdp, offer: '', expires: new Date(Date.now() + 60000) },
       })
+      if (saved.count)
+        await publish(session.friendshipId, {
+          event: 'call',
+          phase: 'answer',
+          caller: session.caller,
+          id: call,
+        }).catch(() => {})
       return saved.count ? ok() : fail('Call expired.')
     }
     if (op === 'candidates' && sdp) {
@@ -221,24 +239,21 @@ export async function runAction(
       return change.count ? ok() : fail('Call expired.')
     }
     if (op === 'link') {
-      const row = await db.call.findFirst({
-        where: { ...where, answer: { not: null } },
-        select: { caller: true },
-      })
-      if (!row) return fail('This call is no longer active.')
       const ticket = randomBytes(32).toString('hex')
       const hash = createHash('sha256').update(ticket).digest('hex')
-      const key = row.caller === me ? 'callerLink' : 'calleeLink'
-      const saved = await db.call.updateMany({
-        where,
-        data: { [key]: hash, expires: new Date(Date.now() + 90000) },
-      })
-      return saved.count
+      const saved = await db.$executeRaw`
+        UPDATE "Call" SET
+          "callerLink"=CASE WHEN caller=${me} THEN ${hash} ELSE "callerLink" END,
+          "calleeLink"=CASE WHEN callee=${me} THEN ${hash} ELSE "calleeLink" END,
+          expires=(now() AT TIME ZONE 'UTC')+interval '90 seconds'
+        WHERE id=${call} AND (caller=${me} OR callee=${me})
+          AND answer IS NOT NULL AND expires>now() AT TIME ZONE 'UTC'`
+      return saved
         ? NextResponse.json(
             { ticket },
             { headers: { 'Cache-Control': 'no-store' } },
           )
-        : fail()
+        : fail('This call is no longer active.')
     }
     if (op === 'status' || op === 'routes') {
       const row = await db.call.findFirst({
@@ -285,19 +300,25 @@ export async function runAction(
     await db.call.deleteMany({
       where: { OR: [{ expires: { lt: now } }, { caller: me }] },
     })
-    return ok(
-      await db.call.create({
-        data: {
-          caller: me,
-          callee: peer,
-          friendshipId: id,
-          video: !!video,
-          offer: sdp,
-          expires: new Date(Date.now() + 45000),
-        },
-        select: { id: true },
-      }),
-    )
+    const dialed = await db.call.create({
+      data: {
+        caller: me,
+        callee: peer,
+        friendshipId: id,
+        video: !!video,
+        offer: sdp,
+        expires: new Date(Date.now() + 45000),
+      },
+      select: { id: true },
+    })
+    await publish(id, {
+      event: 'call',
+      phase: 'ring',
+      caller: me,
+      id: dialed.id,
+      video: !!video,
+    }).catch(() => {})
+    return ok(dialed)
   }
   const target = community
     ? { communityId: community }

@@ -408,7 +408,7 @@ main.fz.premium {
   background: color-mix(in srgb, #ed8a42 17%, transparent);
   color: #ffbd8f;
 }
-[data-palette='Daylight'] .quickActions button:nth-child(3) i {
+[data-tone='light'] .quickActions button:nth-child(3) i {
   color: #98421b;
 }
 .premium .quickActions button > svg,

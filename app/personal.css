@@ -1,0 +1,388 @@
+[data-palette='Coral'] {
+  --sky: #231927;
+  --panel: #392533;
+  --horizon: #934357;
+  --aura: #873f5f;
+  --flare: #d54754;
+  --accent: #ae304d;
+  --ice: #ffcfad;
+  --tint: #ffb8bd;
+  --sub: #eac3ce;
+  --bloom: #573343;
+}
+[data-palette='Nebula'] {
+  --sky: #110e28;
+  --panel: #241e45;
+  --horizon: #15608e;
+  --aura: #623aae;
+  --flare: #8052e1;
+  --accent: #5831be;
+  --ice: #73f8ef;
+  --tint: #dfbdff;
+  --sub: #c6c2ed;
+  --bloom: #49308f;
+}
+[data-palette='Cherry'] {
+  --sky: #201019;
+  --panel: #321928;
+  --horizon: #b42759;
+  --aura: #721043;
+  --flare: #ce2960;
+  --accent: #992449;
+  --ice: #ffd4dd;
+  --tint: #ffadbd;
+  --sub: #e5becb;
+  --bloom: #5e2833;
+}
+[data-palette='Matcha'] {
+  --sky: #eef6e7;
+  --panel: #fcfff6;
+  --horizon: #a7d5bb;
+  --aura: #cee7af;
+  --flare: #46723b;
+  --accent: #295941;
+  --ice: #166045;
+  --tint: #406131;
+  --sub: #47604c;
+  --ink: #192f24;
+  --haze: #255834;
+  --shadow: #4b694a;
+  --bloom: #d4e6d2;
+}
+[data-palette='Linen'] {
+  --sky: #fff6e8;
+  --panel: #fffcf7;
+  --horizon: #f9c6a5;
+  --aura: #fbd09e;
+  --flare: #b34d26;
+  --accent: #87391e;
+  --ice: #813915;
+  --tint: #844527;
+  --sub: #685440;
+  --ink: #35251b;
+  --haze: #885228;
+  --shadow: #835b37;
+  --bloom: #ffe9ca;
+}
+[data-palette='Glacier'] {
+  --sky: #e9f5ff;
+  --panel: #fafdff;
+  --horizon: #99e1f1;
+  --aura: #9fbff5;
+  --flare: #2861b5;
+  --accent: #1c4588;
+  --ice: #006275;
+  --tint: #2055a1;
+  --sub: #425a76;
+  --ink: #142741;
+  --haze: #1a4778;
+  --shadow: #37608d;
+  --bloom: #d8e3ff;
+}
+.workspace {
+  color-scheme: dark;
+}
+[data-tone='light'] .workspace {
+  color-scheme: light;
+}
+.preferences .segments.wallpapers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+[data-wallpaper='Prism'] .fz :is(.feed, .chatPreview) {
+  background:
+    conic-gradient(
+      from 150deg at 80% 20%,
+      transparent,
+      var(--shine),
+      transparent 55%
+    ),
+    linear-gradient(
+      40deg,
+      color-mix(in srgb, var(--ice) 11%, transparent),
+      transparent 60%
+    );
+}
+[data-wallpaper='Waves'] .fz :is(.feed, .chatPreview) {
+  background: repeating-radial-gradient(
+    ellipse at 20% 106%,
+    transparent 0 22px,
+    var(--wash) 23px 24px,
+    transparent 25px 33px
+  );
+}
+[data-wallpaper='Dots'] .fz :is(.feed, .chatPreview) {
+  background: radial-gradient(circle, var(--shine) 1px, transparent 1.6px) 0
+    0/18px 18px;
+}
+[data-wallpaper='Orbit'] .fz :is(.feed, .chatPreview) {
+  background:
+    radial-gradient(
+      circle at 84% 18%,
+      var(--shine) 0 60px,
+      transparent 61px 82px,
+      var(--wash) 83px 85px,
+      transparent 86px
+    ),
+    radial-gradient(
+      circle at 8% 75%,
+      var(--wash) 0 120px,
+      transparent 121px 153px,
+      var(--wash) 154px 156px,
+      transparent 157px
+    );
+}
+[data-wallpaper='Glow'] .workspace .feed {
+  background: radial-gradient(
+    ellipse at 48% 34%,
+    var(--shine),
+    transparent 72%
+  );
+}
+.workspace .feed article:not(.mine) p,
+.preferences .chatPreview article:not(.mine) p {
+  background: color-mix(in srgb, var(--panel) 94%, var(--ink));
+}
+.workspace .feed article.mine p,
+.preferences .chatPreview article.mine p {
+  background: linear-gradient(115deg, var(--flare), var(--accent));
+  color: white;
+}
+.workspace .horizon .scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+}
+.scenePicker {
+  display: flex;
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: #090b25a8;
+  backdrop-filter: blur(12px);
+  border: 1px solid #ffffff38;
+  border-radius: 20px;
+}
+.workspace .scenePicker button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.scenePicker span {
+  width: 7px;
+  height: 7px;
+  border-radius: 8px;
+  background: #ffffffaa;
+}
+.scenePicker [aria-pressed='true'] span {
+  width: 18px;
+  background: white;
+}
+.workspace.developer .horizon {
+  background: radial-gradient(
+    ellipse 50% 90% at 85% 62%,
+    var(--shine),
+    transparent 92%
+  );
+  padding-inline: var(--gutter);
+  margin: 0;
+}
+.workspace.developer .horizon::before {
+  display: block;
+  background: radial-gradient(circle, var(--tint) 1px, transparent 1px) 0 0/15px
+    15px;
+  opacity: 0.24;
+  mask-image: linear-gradient(90deg, transparent 34%, black);
+}
+.workspace .horizon .companion {
+  position: absolute;
+  right: 4%;
+  width: min(35%, 330px);
+  padding: 0;
+  color: var(--ice);
+  background: none;
+}
+.companion svg {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 14px #0d195122);
+}
+.developer .horizon .heroCopy {
+  max-width: 61%;
+}
+@container (max-width:540px) {
+  .workspace.developer .horizon .companion {
+    width: 34%;
+    right: 1%;
+    top: 14px;
+  }
+  .developer .horizon .heroCopy {
+    max-width: 100%;
+    width: 100%;
+  }
+  .developer .horizon .heroCopy :is(h1, p) {
+    max-width: 67%;
+  }
+  .workspace.developer .horizon h1 {
+    font-size: clamp(19px, 5.6cqw, 26px);
+  }
+  .workspace .horizon .heroButtons {
+    gap: 6px;
+  }
+  .workspace .horizon .heroButtons button {
+    padding: 9px 8px;
+  }
+  .gamer .horizon {
+    padding-bottom: 42px;
+  }
+}
+.workspace .productGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.workspace .planner button[aria-pressed='true'] {
+  background: var(--shine);
+  box-shadow: inset 0 0 0 1px var(--tint);
+  color: var(--ink);
+}
+.dock .diary h3,
+.dock .moods {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.diary :is(h3, small) svg {
+  color: var(--ice);
+  display: inline-block;
+}
+.workspace .moods button {
+  padding: 7px 9px;
+  border: var(--rule);
+  font-size: 12px;
+}
+.dock .diary textarea {
+  font-family: inherit;
+  line-height: 1.7;
+}
+.dock .diary select {
+  background: var(--panel);
+  border: var(--rule);
+  border-radius: 8px;
+  padding: 10px;
+}
+.workspace .planner input {
+  min-width: 0;
+}
+.workspace .stage .stickers {
+  width: min(360px, calc(100% - 16px));
+  bottom: 78px;
+  left: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: calc(100% - 86px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 5;
+  padding: 10px;
+  gap: 5px;
+}
+.stickers header,
+.stickers .packs {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.workspace .stickers header button {
+  padding: 6px;
+}
+.workspace .stickers .packs button {
+  flex: 1;
+  padding: 8px 2px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.stickers .packs [aria-pressed='true'] {
+  background: var(--shine);
+}
+.workspace .stickers .stickerChoice {
+  font-size: 11px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 2px;
+  color: var(--ink);
+}
+.workspace .stickerChoice svg {
+  width: 100%;
+  max-width: 84px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .floatByte {
+    animation: byteHover 4s ease-in-out infinite;
+  }
+  @keyframes byteHover {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  .stickerChoice:hover svg {
+    transform: rotate(-6deg) scale(1.06);
+  }
+  .stickerChoice svg,
+  .scenePicker span {
+    transition: all 0.18s;
+  }
+}
+main.fz.workspace {
+  height: var(--keyboard-height, 100dvh);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main.workspace[style*='--keyboard-height'] {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--keyboard-top);
+  padding-block: 0;
+}
+.workspace .feed {
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.workspace .compose {
+  flex-shrink: 0;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .fz.fz :is(input:not([type='checkbox'], [type='range']), textarea, select),
+  .workspace .stage .compose input,
+  .workspace .dock :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .workspace .stage .compose {
+    padding: 5px;
+    gap: 2px;
+    margin-block: 6px;
+  }
+  .workspace .stage .compose button {
+    min-width: 38px;
+    min-height: 40px;
+    padding: 7px;
+  }
+  .workspace .stage .compose input {
+    line-height: 1.4;
+    min-height: 38px;
+  }
+}
+@media (max-height: 500px) {
+  .workspace:has(.compose) .top.glass {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .workspace[style*='--keyboard-height'] .top.glass {
+    display: none;
+  }
+  .workspace[style*='--keyboard-height'] .bar {
+    padding-block: 5px;
+  }
+}

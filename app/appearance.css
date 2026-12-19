@@ -62,7 +62,7 @@
   --panel: #0e131b;
   --sub: #b4bfcc;
 }
-[data-palette='Daylight'] {
+[data-tone='light'] {
   --sky: #f3f6ff;
   --aura: #c6cafa;
   --horizon: #b7ede9;
@@ -181,10 +181,10 @@ main.fz,
 .fz.modal input:focus {
   border-color: var(--ice);
 }
-[data-palette='Daylight'] .fz.modal [role='alert'] {
+[data-tone='light'] .fz.modal [role='alert'] {
   color: #aa1b49;
 }
-[data-palette='Daylight'] .fz .inbox b {
+[data-tone='light'] .fz .inbox b {
   color: white;
 }
 .fz .feed,
@@ -261,7 +261,7 @@ main.fz,
   padding: 26px;
   scrollbar-width: thin;
 }
-[data-palette='Daylight'] :is(.fz.modal, .accountShell) {
+[data-tone='light'] :is(.fz.modal, .accountShell) {
   color-scheme: light;
 }
 .preferences fieldset {

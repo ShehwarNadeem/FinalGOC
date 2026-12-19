@@ -1,5 +1,13 @@
 import type { ChatMessage } from './social'
 
+// Return recent history first, in chronological order within each render.
+export function newestBatches(rows: ChatMessage[]) {
+  const batches: ChatMessage[][] = []
+  for (let end = rows.length; end > 0; end -= 10)
+    batches.push(rows.slice(Math.max(0, end - 10), end))
+  return batches
+}
+
 type WindowState = {
   rows: ChatMessage[]
   cursor?: number
