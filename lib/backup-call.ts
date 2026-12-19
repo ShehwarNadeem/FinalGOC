@@ -1,0 +1,235 @@
+import { api } from './social'
+import { mediaPackets, VoiceKeys } from './media-packets'
+
+type BackupOptions = {
+  call: string
+  keys: VoiceKeys
+  answering: boolean
+  mic: MediaStreamTrack
+  local: HTMLVideoElement
+  canvas: HTMLCanvasElement
+  audio: HTMLAudioElement
+  connected: () => void
+  blocked: (value: boolean) => void
+  video: (value: boolean) => void
+  muted: (value: boolean) => void
+  finish: (reason?: string) => void
+  reconnect: () => void
+}
+
+export function backupCall(options: BackupOptions) {
+  const crypto = mediaPackets(options.keys, options.answering)
+  const ctx = new AudioContext({ latencyHint: 'interactive' })
+  const speaker = ctx.createMediaStreamDestination()
+  let capture: AudioWorkletNode | undefined,
+    source: MediaStreamAudioSourceNode | undefined
+  let socket: WebSocket | undefined,
+    closed = false,
+    ready = false,
+    active = false,
+    paired = false
+  let mic = options.mic,
+    next = 0,
+    last = Date.now(),
+    retry = 0,
+    encoding = false,
+    drawing = false
+  let reconnectTimer: ReturnType<typeof setTimeout>
+  const frame = document.createElement('canvas')
+  const local = options.local
+
+  function send(kind: number, data: Uint8Array) {
+    if (
+      !ready ||
+      !socket ||
+      socket.readyState !== WebSocket.OPEN ||
+      socket.bufferedAmount > 32000
+    )
+      return
+    for (const packet of crypto.pack(kind, data)) socket.send(packet)
+  }
+  function state() {
+    send(0, Uint8Array.of(mic.enabled ? 1 : 0, local.srcObject ? 1 : 0))
+  }
+  function replaceMic(track: MediaStreamTrack) {
+    mic = track
+    source?.disconnect()
+    if (!capture || closed) return
+    source = ctx.createMediaStreamSource(new MediaStream([track]))
+    source.connect(capture)
+    state()
+  }
+  async function play() {
+    await Promise.all([ctx.resume(), options.audio.play()])
+    if (!closed) options.blocked(false)
+  }
+  function sound(data: Uint8Array) {
+    if (data.length !== 640 || ctx.state !== 'running') return
+    const buffer = ctx.createBuffer(1, 640, 16000)
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < 640; i++) {
+      const n = data[i]
+      samples[i] = ((n > 127 ? -1 : 1) * (256 ** ((n & 127) / 127) - 1)) / 255
+    }
+    const now = ctx.currentTime
+    if (next > now + 0.18) return
+    if (next <= now) next = now + 0.055
+    const node = ctx.createBufferSource()
+    node.buffer = buffer
+    node.connect(speaker)
+    node.start(next)
+    next += buffer.duration
+  }
+  async function show(data: Uint8Array) {
+    if (drawing) return
+    drawing = true
+    try {
+      const image = await createImageBitmap(
+        new Blob([data], { type: 'image/jpeg' }),
+      )
+      if (!closed && image.width <= 720 && image.height <= 720) {
+        const canvas = options.canvas
+        if (canvas.width !== image.width || canvas.height !== image.height) {
+          canvas.width = image.width
+          canvas.height = image.height
+        }
+        canvas.getContext('2d')?.drawImage(image, 0, 0)
+        options.video(true)
+      }
+      image.close()
+    } catch {
+    } finally {
+      drawing = false
+    }
+  }
+  function picture() {
+    if (
+      !paired ||
+      encoding ||
+      !local.srcObject ||
+      !local.videoWidth ||
+      !socket ||
+      socket.bufferedAmount > 1800
+    )
+      return
+    const ratio = Math.min(
+      1,
+      512 / Math.max(local.videoWidth, local.videoHeight),
+    )
+    frame.width = Math.max(1, Math.round(local.videoWidth * ratio))
+    frame.height = Math.max(1, Math.round(local.videoHeight * ratio))
+    frame.getContext('2d')?.drawImage(local, 0, 0, frame.width, frame.height)
+    encoding = true
+    frame.toBlob(
+      async (blob) => {
+        try {
+          if (blob && blob.size <= 41600 && !closed && local.srcObject)
+            send(2, new Uint8Array(await blob.arrayBuffer()))
+        } finally {
+          encoding = false
+        }
+      },
+      'image/jpeg',
+      0.48,
+    )
+  }
+  function receive(packet: ArrayBuffer) {
+    const frame = crypto.open(new Uint8Array(packet))
+    if (!frame || closed) return
+    last = Date.now()
+    if (frame.kind === 3) return options.finish()
+    if (!paired) {
+      paired = true
+      retry = 0
+      options.connected()
+      if (!active) {
+        active = true
+        options.audio.srcObject = speaker.stream
+        void play().catch(() => options.blocked(true))
+        if (ctx.state !== 'running') options.blocked(true)
+      }
+      state()
+    }
+    if (frame.kind === 0) {
+      options.muted(!frame.data[0])
+      if (!frame.data[1]) options.video(false)
+    }
+    if (frame.kind === 1) sound(frame.data)
+    if (frame.kind === 2) void show(frame.data)
+  }
+  function retryLater() {
+    if (closed) return
+    ready = paired = false
+    if (++retry > 4)
+      return options.finish('Backup connection unavailable. Please retry.')
+    if (active) options.reconnect()
+    reconnectTimer = setTimeout(connect, 300 * retry)
+  }
+  async function connect() {
+    try {
+      const { ticket } = await api<{ ticket: string }>('link', {
+        call: options.call,
+      })
+      if (closed) return
+      const ws = (socket = new WebSocket(
+        'wss://' + location.host + '/api/call-link',
+        ['fuzion-v1', options.call + '.' + ticket],
+      ))
+      ws.binaryType = 'arraybuffer'
+      ws.onmessage = ({ data }) => {
+        if (closed || socket !== ws) return
+        if (data === 'ready') {
+          ready = true
+          state()
+        } else if (data instanceof ArrayBuffer) receive(data)
+      }
+      ws.onclose = () => {
+        if (socket === ws) retryLater()
+      }
+    } catch {
+      retryLater()
+    }
+  }
+  const beat = setInterval(() => {
+    if (Date.now() - last > 15000)
+      return options.finish('The other device stopped responding.')
+    state()
+  }, 800)
+  const camera = setInterval(picture, 240)
+  async function start() {
+    await ctx.audioWorklet.addModule('/fuzion-voice.js')
+    if (closed) return
+    capture = new AudioWorkletNode(ctx, 'fuzion-voice', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    })
+    capture.port.onmessage = (e) => {
+      if (paired && mic.enabled) send(1, e.data)
+    }
+    capture.connect(ctx.destination)
+    replaceMic(mic)
+    await connect()
+  }
+  void start().catch(() => {
+    if (!closed) options.finish('This browser cannot start backup audio.')
+  })
+  return {
+    replaceMic,
+    state,
+    play,
+    stop() {
+      if (closed) return
+      closed = true
+      if (active) send(3, Uint8Array.of(1))
+      clearTimeout(reconnectTimer)
+      clearInterval(beat)
+      clearInterval(camera)
+      socket?.close()
+      capture?.disconnect()
+      source?.disconnect()
+      speaker.stream.getTracks().forEach((t) => t.stop())
+      void ctx.close().catch(() => {})
+    },
+  }
+}

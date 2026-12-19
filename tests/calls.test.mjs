@@ -1,60 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { iceServers } from '../lib/ice-servers.ts'
 import { candidateExchange } from '../lib/rtc.ts'
+import { mediaPackets, newVoiceKeys } from '../lib/media-packets.ts'
 
-test('Metered configuration supports UDP, TCP and TLS and keeps the API key server-side', async () => {
-  const config = {
-    METERED_TURN_HOST: 'https://unit-test.metered.live/',
-    METERED_TURN_API_KEY: 'test+key',
-  }
-  const routes = [
-    'turn:example.test:80',
-    'turn:example.test:443?transport=tcp',
-    'turns:example.test:443?transport=tcp',
-  ]
-  const servers = await iceServers(config, async (url, init) => {
-    assert.equal(url.hostname, 'unit-test.metered.live')
-    assert.equal(url.pathname, '/api/v1/turn/credentials')
-    assert.equal(url.searchParams.get('apiKey'), config.METERED_TURN_API_KEY)
-    assert.equal(init.redirect, 'error')
-    assert.equal(init.cache, 'no-store')
-    return Response.json([
-      {
-        urls: routes,
-        username: 'client',
-        credential: 'short-lived',
-        apiKey: 'test+key',
-      },
-    ])
-  })
-  assert.deepEqual(
-    servers.filter((s) => s.username).map((s) => s.urls),
-    routes,
-  )
-  assert(!JSON.stringify(servers).includes(config.METERED_TURN_API_KEY))
+test('private fallback transports audio and split video in both directions', () => {
+  const keys = newVoiceKeys(),
+    a = mediaPackets(keys, false),
+    b = mediaPackets(keys, true)
+  const data = new Uint8Array(12000).fill(47)
+  const frames = a.pack(2, data)
+  assert.equal(frames.length, 3)
+  assert.equal(b.open(frames[0]), undefined)
+  assert.equal(b.open(frames[1]), undefined)
+  assert.deepEqual(b.open(frames[2]), { kind: 2, data })
+  assert.equal(b.open(frames[2]), undefined)
+  const voice = new Uint8Array(640).fill(37)
+  const [audio] = b.pack(1, voice)
+  assert.equal(b.open(audio), undefined)
+  assert.equal(mediaPackets(newVoiceKeys(), false).open(audio), undefined)
+  assert.deepEqual(a.open(audio), { kind: 1, data: voice })
 })
-
-test('invalid provider origins cannot receive credentials and direct fallback remains available', async () => {
-  let requests = 0
-  for (const host of [
-    'notmetered.live',
-    'x.metered.live.invalid',
-    'a.metered.live@bad.test',
-    'x.metered.live/path',
-  ]) {
-    const servers = await iceServers(
-      { METERED_TURN_HOST: host, METERED_TURN_API_KEY: 'secret' },
-      async () => {
-        requests++
-      },
-    )
-    assert(
-      servers.length >= 2 &&
-        servers.every((row) => row.urls.startsWith('stun:')),
-    )
-  }
-  assert.equal(requests, 0)
+test('lost video chunks do not block the next audio packet', () => {
+  const keys = newVoiceKeys(),
+    a = mediaPackets(keys, false),
+    b = mediaPackets(keys, true)
+  const frames = a.pack(2, new Uint8Array(12400))
+  b.open(frames[0])
+  assert.equal(b.open(frames[2]), undefined)
+  const [audio] = a.pack(1, Uint8Array.of(1, 2, 3))
+  assert.equal(b.open(audio).kind, 1)
 })
 
 test('late ICE candidates survive a slow write and cumulative batches are deduplicated', async () => {

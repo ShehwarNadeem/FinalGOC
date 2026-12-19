@@ -15,6 +15,8 @@ import {
   Monitor,
   MonitorOff,
 } from 'lucide-react'
+import { backupCall } from '@/lib/backup-call'
+import { newVoiceKeys, VoiceKeys } from '@/lib/media-packets'
 import { Avatar } from './lobby'
 import { deviceList, encrypt, decrypt } from '@/lib/private-chat'
 import { api, Person } from '@/lib/social'
@@ -52,7 +54,11 @@ async function tune(
     /* Browsers without sender controls still adapt congestion natively. */
   }
 }
-type Status = { sdp?: string | null; candidates?: string | null } | null
+type Status = {
+  link?: boolean
+  sdp?: string | null
+  candidates?: string | null
+} | null
 
 export function Call({
   me,
@@ -91,7 +97,9 @@ export function Call({
   const [micReady, setMicReady] = useState(false)
   const [remoteMuted, quiet] = useState(false)
   const [audioBlocked, block] = useState(false)
-  const [network, setNetwork] = useState('Checking network…')
+  const [usingBackup, setBackup] = useState(false)
+  const backup = useRef<ReturnType<typeof backupCall>>()
+  const canvas = useRef<HTMLCanvasElement>(null)
   const [path, setPath] = useState('')
   const connectedAt = useRef(0)
   useEffect(() => {
@@ -111,14 +119,7 @@ export function Call({
             report.currentRoundTripTime !== undefined
           ) {
             measure(Math.round(1000 * report.currentRoundTripTime) + ' ms RTT')
-            const a = result.get(report.localCandidateId)
-            const b = result.get(report.remoteCandidateId)
-            if (a && b)
-              setPath(
-                a.candidateType === 'relay' || b.candidateType === 'relay'
-                  ? 'Relayed'
-                  : 'Direct',
-              )
+            setPath('Direct')
           }
         })
       } catch {}
@@ -158,7 +159,7 @@ export function Call({
       recovery: ReturnType<typeof setTimeout>,
       exchange: ReturnType<typeof candidateExchange> | undefined,
       established = false,
-      relay = false
+      mediaKeys: VoiceKeys | undefined
     const end = (reason?: string) => {
       if (!gone) finish(reason)
     }
@@ -169,6 +170,8 @@ export function Call({
       clearTimeout(timeout)
       clearTimeout(recovery)
       exchange?.stop()
+      backup.current?.stop()
+      backup.current = undefined
       if (channel.current?.readyState === 'open') channel.current.send('bye')
       pc?.close()
       connection.current = undefined
@@ -187,9 +190,6 @@ export function Call({
       )
     async function start() {
       void deviceList(me, peer, true).catch(() => {})
-      const ice = api<RTCIceServer[]>('ice', { peer: peer.id }).catch(() => [
-        { urls: 'stun:stun.l.google.com:19302' },
-      ])
       const devices = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -211,25 +211,14 @@ export function Call({
         visual.current.contentHint = 'motion'
       }
       if (local.current) local.current.srcObject = devices
-      const servers = await ice
-      if (gone) return
-      relay = servers.some((s) =>
-        [s.urls].flat().some((uri) => /^turns?:/i.test(uri)),
-      )
-      setNetwork(relay ? 'Looking for a relay…' : 'Direct routes only')
       const conn = (pc = new RTCPeerConnection({
-        iceServers: servers,
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+        ],
         bundlePolicy: 'max-bundle',
       }))
       connection.current = conn
-      conn.addEventListener('icecandidate', ({ candidate }) => {
-        if (gone || !relay) return
-        if (candidate?.type === 'relay') setNetwork('Relay available')
-        else if (!candidate)
-          setNetwork((prev) =>
-            prev === 'Relay available' ? prev : 'Relay unreachable',
-          )
-      })
       const routes = (exchange = candidateExchange(conn, async (rows) => {
         if (!call || gone) return
         const sdp = await encrypt(me, peer, 'call-ice:' + call, rows)
@@ -240,7 +229,9 @@ export function Call({
         id: 0,
       }))
       dc.onopen = () => {
-        if (gone) return
+        if (gone || established) return
+        backup.current?.stop()
+        backup.current = undefined
         established = true
         routes.stop()
         clearTimeout(timer)
@@ -281,12 +272,74 @@ export function Call({
           quiet(e.data === 'muted')
         else showVideo(e.data === 'video')
       }
-      const unreachable = () =>
-        end(
-          relay
-            ? 'Could not connect through this network. Check Call settings or try another network.'
-            : 'No direct connection. Try another network. A TURN relay is not configured.',
+      function fallback() {
+        if (gone || established || backup.current) return
+        if (
+          !call ||
+          !mediaKeys ||
+          !audio.current ||
+          !local.current ||
+          !canvas.current ||
+          !mic.current
         )
+          return end(
+            'Could not connect. Update FuZion on both devices and try again.',
+          )
+        setStatus('Connecting through FuZion…')
+        const keys = mediaKeys
+        try {
+          backup.current = backupCall({
+            call,
+            keys,
+            answering: !!incoming,
+            mic: mic.current,
+            local: local.current,
+            canvas: canvas.current,
+            audio: audio.current,
+            blocked: block,
+            video: showVideo,
+            muted: quiet,
+            finish: end,
+            reconnect: () => setStatus('Reconnecting…'),
+            connected: () => {
+              if (gone) return
+              if (!established) {
+                established = true
+                clearTimeout(timeout)
+                clearTimeout(recovery)
+                clearTimeout(timer)
+                routes.stop()
+                dc.onclose = dc.onopen = dc.onmessage = null
+                conn.ontrack = conn.onconnectionstatechange = null
+                conn.close()
+                channel.current = undefined
+                connection.current = undefined
+                setBackup(true)
+                setPath('')
+                measure('')
+                sound('connected')
+                void crypto.subtle
+                  .digest('SHA-256', new TextEncoder().encode(keys.join('|')))
+                  .then((hash) =>
+                    code(
+                      Array.from(new Uint8Array(hash).slice(0, 12), (v) =>
+                        v.toString(16).padStart(2, '0'),
+                      )
+                        .join('')
+                        .match(/.{4}/g)!
+                        .join(' '),
+                    ),
+                  )
+              }
+              setStatus('Connected')
+            },
+          })
+        } catch {
+          end(
+            'Could not start backup audio. Update your browser and try again.',
+          )
+        }
+      }
       dc.onclose = () => {
         if (established) end()
       }
@@ -298,7 +351,8 @@ export function Call({
           conn.connectionState === 'disconnected'
         ) {
           setStatus(established ? 'Reconnecting…' : 'Trying another route…')
-          recovery = setTimeout(unreachable, established ? 12000 : 8000)
+          if (established)
+            recovery = setTimeout(() => end('Call disconnected.'), 12000)
         }
         if (conn.connectionState === 'connected' && established)
           setStatus('Connected')
@@ -346,7 +400,7 @@ export function Call({
       function connecting() {
         setStatus('Connecting…')
         clearTimeout(timeout)
-        timeout = setTimeout(unreachable, 30000)
+        timeout = setTimeout(fallback, incoming ? 7500 : 5500)
       }
       if (incoming) {
         const offer = await api<Status>('status', { call })
@@ -359,7 +413,15 @@ export function Call({
         if (gone) return
         sender.current = await attachMedia(conn, mic.current!, visual.current)
         const localSdp = await description(conn, true)
-        const sdp = await encrypt(me, peer, 'call-answer:' + incoming, localSdp)
+        mediaKeys = newVoiceKeys()
+        const sdp = await encrypt(
+          me,
+          peer,
+          'call-answer:' + incoming,
+          localSdp,
+          false,
+          mediaKeys,
+        )
         if (gone) return
         connecting()
         await api('answer', { call, sdp })
@@ -412,9 +474,13 @@ export function Call({
               peer.id,
               'call-answer:' + call,
               result.sdp,
+              (keys) => {
+                mediaKeys = keys
+              },
             ),
           })
         }
+        if (result.link && conn.remoteDescription) fallback()
         await apply(result)
         if (!gone && !established)
           timer = setTimeout(
@@ -468,7 +534,7 @@ export function Call({
         const tx = connection.current
           ?.getSenders()
           .find((s) => s.track?.kind === 'audio')
-        if (!tx) throw Error()
+        if (!tx && !usingBackup) throw Error()
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
             deviceId: { exact: id },
@@ -479,8 +545,9 @@ export function Call({
         })
         track = stream.getAudioTracks()[0]
         track.enabled = !muted
-        if (!connection.current) throw Error()
-        await tx.replaceTrack(track)
+        if (usingBackup && backup.current) backup.current.replaceMic(track)
+        else if (tx && connection.current) await tx.replaceTrack(track)
+        else throw Error()
         mic.current?.stop()
         mic.current = track
         chooseMic(id)
@@ -521,12 +588,12 @@ export function Call({
         next?.stop()
         return
       }
-      await tx.replaceTrack(next || null)
+      if (!usingBackup) await tx.replaceTrack(next || null)
       visual.current?.stop()
       visual.current = next
       if (next && kind === 'camera')
         chooseLens(next.getSettings().deviceId || '')
-      if (next)
+      if (next && !usingBackup)
         void tune(
           tx,
           kind === 'screen' ? height : 720,
@@ -539,6 +606,7 @@ export function Call({
         }
       if (local.current)
         local.current.srcObject = next ? new MediaStream([next]) : null
+      backup.current?.state()
       setMode(next ? kind : '')
       sound(next ? 'on' : 'off')
       setNotice('')
@@ -565,7 +633,12 @@ export function Call({
         muted
         autoPlay
         playsInline
-        className={remoteVideo ? '' : 'audioOnly'}
+        className={remoteVideo && !usingBackup ? '' : 'audioOnly'}
+      />
+      <canvas
+        ref={canvas}
+        hidden={!usingBackup || !remoteVideo}
+        className="callCanvas"
       />
       <div className="calltitle">
         <span className="callIcon">
@@ -584,7 +657,9 @@ export function Call({
           <small>
             <Lock />
             {status === 'Connected'
-              ? 'End-to-end encrypted'
+              ? usingBackup
+                ? 'Encrypted · Backup'
+                : 'End-to-end encrypted'
               : remoteVideo
                 ? status
                 : 'Encrypted setup'}
@@ -639,7 +714,9 @@ export function Call({
             {path && status === 'Connected'
               ? path + ' · ' + quality + ' · '
               : ''}
-            {network}
+            {usingBackup
+              ? 'FuZion backup · reduced video quality'
+              : 'Direct WebRTC'}
           </div>
           {(['audioinput', 'audiooutput', 'videoinput'] as const).map(
             (k, i) => {
@@ -683,31 +760,37 @@ export function Call({
               )
             },
           )}
-          <label>
-            Screen sharing resolution
-            <select
-              value={height}
-              onChange={(e) => void screenQuality(Number(e.target.value), fps)}
-            >
-              {[480, 720, 1080].map((n) => (
-                <option key={n} value={n}>
-                  {n}p
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Screen frame rate
-            <select
-              value={fps}
-              onChange={(e) =>
-                void screenQuality(height, Number(e.target.value))
-              }
-            >
-              <option value="15">15 fps · Text</option>
-              <option value="30">30 fps · Motion</option>
-            </select>
-          </label>
+          {!usingBackup && (
+            <>
+              <label>
+                Screen sharing resolution
+                <select
+                  value={height}
+                  onChange={(e) =>
+                    void screenQuality(Number(e.target.value), fps)
+                  }
+                >
+                  {[480, 720, 1080].map((n) => (
+                    <option key={n} value={n}>
+                      {n}p
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Screen frame rate
+                <select
+                  value={fps}
+                  onChange={(e) =>
+                    void screenQuality(height, Number(e.target.value))
+                  }
+                >
+                  <option value="15">15 fps · Text</option>
+                  <option value="30">30 fps · Motion</option>
+                </select>
+              </label>
+            </>
+          )}
           {safety && (
             <small>
               Compare this code with your friend to verify this call.
@@ -721,9 +804,8 @@ export function Call({
         <button
           className="callPlayback"
           onClick={() =>
-            audio.current
-              ?.play()
-              .then(() => block(false))
+            (usingBackup ? backup.current?.play() : audio.current?.play())
+              ?.then(() => block(false))
               .catch(() => setNotice('Check audio playback permissions.'))
           }
         >
@@ -743,7 +825,7 @@ export function Call({
           <button
             aria-label="Expand video"
             onClick={() =>
-              void remote.current
+              void (usingBackup ? canvas.current : remote.current)
                 ?.requestFullscreen?.()
                 .catch(() => setNotice('Fullscreen unavailable.'))
             }
@@ -760,6 +842,7 @@ export function Call({
             if (mic.current) mic.current.enabled = muted
             if (channel.current?.readyState === 'open')
               channel.current.send(muted ? 'unmuted' : 'muted')
+            backup.current?.state()
             mute(!muted)
             sound(muted ? 'on' : 'off')
           }}

@@ -1,12 +1,11 @@
 import { deviceKey, validPacket, publish } from './events'
 import { notifyDevices } from './push'
 import { db } from './db'
-import { iceServers } from './ice-servers'
+import { createHash, randomBytes, randomUUID } from 'crypto'
 import { inbox } from './inbox'
 import { topics, emojis } from './social'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { randomUUID } from 'crypto'
 
 export const input = z.object({
   op: z.string(),
@@ -172,20 +171,8 @@ export async function runAction(
     if (joined.count) notifyDevices('joined', me, room.id)
     return ok(room)
   }
-  if (op === 'ice') {
-    if (
-      !peer ||
-      community ||
-      !(await db.friendship.findFirst({
-        where: { id: [me, peer].sort().join(':'), accepted: true },
-        select: { id: true },
-      }))
-    )
-      return fail('Choose a friend to call.')
-    return NextResponse.json(await iceServers(), {
-      headers: { 'Cache-Control': 'private, no-store' },
-    })
-  }
+  // Older installed clients still request ICE settings on startup.
+  if (op === 'ice') return ok([{ urls: 'stun:stun.l.google.com:19302' }])
   if (call) {
     const where = {
       id: call,
@@ -223,11 +210,33 @@ export async function runAction(
       })
       return change.count ? ok() : fail('Call expired.')
     }
+    if (op === 'link') {
+      const row = await db.call.findFirst({
+        where: { ...where, answer: { not: null } },
+        select: { caller: true },
+      })
+      if (!row) return fail('This call is no longer active.')
+      const ticket = randomBytes(32).toString('hex')
+      const hash = createHash('sha256').update(ticket).digest('hex')
+      const key = row.caller === me ? 'callerLink' : 'calleeLink'
+      const saved = await db.call.updateMany({
+        where,
+        data: { [key]: hash, expires: new Date(Date.now() + 90000) },
+      })
+      return saved.count
+        ? NextResponse.json(
+            { ticket },
+            { headers: { 'Cache-Control': 'no-store' } },
+          )
+        : fail()
+    }
     if (op === 'status' || op === 'routes') {
       const row = await db.call.findFirst({
         where,
         select: {
           caller: true,
+          callerLink: true,
+          calleeLink: true,
           callerIce: true,
           calleeIce: true,
           offer: op === 'status',
@@ -237,6 +246,7 @@ export async function runAction(
       if (!row) return ok(null)
       return ok({
         sdp: row.caller === me ? row.answer : row.offer,
+        link: !!(row.callerLink || row.calleeLink),
         candidates: row.caller === me ? row.calleeIce : row.callerIce,
       })
     }

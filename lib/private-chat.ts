@@ -91,6 +91,7 @@ export async function encrypt(
   context: string,
   body: unknown,
   refresh = false,
+  mediaKeys?: [string, string],
 ) {
   let devices = await deviceList(me, thread, refresh)
   const pair = await identity(me)
@@ -107,7 +108,7 @@ export async function encrypt(
   return seal(
     pair,
     devices.map((d) => d.key),
-    { author: me, scope: scope(me, thread), context, body },
+    { author: me, scope: scope(me, thread), context, body, mediaKeys },
   )
 }
 export async function decrypt(
@@ -116,6 +117,7 @@ export async function decrypt(
   author: string,
   context: string,
   text: string,
+  readKeys?: (keys: [string, string]) => void,
 ) {
   if (!text.startsWith('fz1:')) throw Error('Unencrypted payload.')
   const sender = JSON.parse(text.slice(4)).s
@@ -130,6 +132,14 @@ export async function decrypt(
     payload.scope !== scope(me, t)
   )
     throw Error('Wrong conversation.')
+  if (
+    Array.isArray(payload.mediaKeys) &&
+    payload.mediaKeys.length === 2 &&
+    payload.mediaKeys.every(
+      (s: unknown) => typeof s === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(s),
+    )
+  )
+    readKeys?.(payload.mediaKeys)
   return payload.body
 }
 export async function readable(

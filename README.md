@@ -89,8 +89,6 @@ UPLOADTHING_SECRET=
 UPLOADTHING_APP_ID=
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
-METERED_TURN_HOST=
-METERED_TURN_API_KEY=
 ```
 
 ### 3. Set up the database and start FuZion
@@ -147,28 +145,18 @@ have already saved copies.
 
 ## Calls
 
-FuZion uses WebRTC and exchanges encrypted ICE candidates as they arrive.
-Keep both devices online and use HTTPS outside localhost. Direct connections
-use Google and Cloudflare STUN. Some mobile networks and firewalls require
-a TURN relay.
+FuZion tries direct WebRTC with Google and Cloudflare STUN. Both participants
+must keep the app open. If a direct connection cannot be established, updated
+clients switch to an encrypted WebSocket through FuZion on Vercel. No TURN
+provider or extra account is required.
 
-### Enable Metered Open Relay
-
-1. [Create a free Metered TURN account](https://dashboard.metered.ca/signup?tool=turnserver)
-   and open the TURN credentials dashboard. Use the credentials API key.
-2. In Vercel, open the FuZion project's Settings → Environment Variables.
-   For Production, add `METERED_TURN_HOST` with the hostname from the
-   credentials URL, for example `yourapp.metered.live`. Add
-   `METERED_TURN_API_KEY` as a sensitive variable. Keep it out of source control,
-   browser code, screenshots and chat. Never use a `NEXT_PUBLIC_` prefix.
-3. Redeploy Production. Reopen FuZion on both devices and test a call between
-   Wi-Fi and mobile data. Open Call settings to see whether relay candidates
-   were found. A connected call can still choose the direct route when available.
-   Check your provider's free usage limit in the dashboard.
-
-The server returns browser ICE credentials to signed-in friends. For a separate
-TURN deployment, set `TURN_URL` (comma-separated URLs), `TURN_USERNAME` and
-`TURN_CREDENTIAL` using credentials intended for browser use.
+The fallback needs WebSockets and AudioWorklet over HTTPS. It favors speech
+with 16 kHz mono audio and reduces video and screen sharing to about four frames
+per second at up to 512 pixels on the long side. It uses Vercel compute and
+bandwidth. When participants land on separate instances, the service passes
+encrypted packets through transient PostgreSQL notifications using the direct
+database URL. It does not store recordings. Reconnecting a socket can briefly
+interrupt playback. The two peers receive separate one-use connection tickets.
 
 Screen sharing replaces the outgoing camera feed until you switch back.
 Call settings include resolution and frame rate, microphone and camera

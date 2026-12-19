@@ -154,6 +154,8 @@ model Call {
   offer        String
   callerIce    String?
   calleeIce    String?
+  callerLink   String?
+  calleeLink   String?
   answer       String?
   expires      DateTime
 
