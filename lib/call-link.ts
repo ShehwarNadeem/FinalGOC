@@ -59,7 +59,8 @@ export async function joinLink(ws: WebSocket, seat: Seat) {
       ws.close(1011)
     }
   }, 25000)
-  const lifetime = setTimeout(() => ws.close(1012), 53000)
+  // Reconnect cleanly ahead of the platform's five-minute request limit.
+  const lifetime = setTimeout(() => ws.close(1012), 285000)
   function close() {
     if (closed) return
     closed = true

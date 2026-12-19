@@ -3,7 +3,7 @@ import { claimSeat, joinLink } from '@/lib/call-link'
 
 export const dynamic = 'force-dynamic'
 export const preferredRegion = 'sin1'
-export const maxDuration = 60
+export const maxDuration = 300
 
 export async function GET(req: Request) {
   const origin = req.headers.get('origin')
