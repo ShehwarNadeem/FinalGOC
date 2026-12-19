@@ -1,0 +1,11 @@
+/* Keep the base, palette and workspace overrides in one ordered CSS entry. */
+@import './globals.css';
+@import './fuzion.css';
+@import './appearance.css';
+@import './lobby.css';
+@import './platform.css';
+@import './workspace.css';
+@import './studio.css';
+@import './communication.css';
+@import './permissions.css';
+@import './call.css';

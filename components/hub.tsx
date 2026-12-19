@@ -64,9 +64,9 @@ import { Spark } from './spark'
 import { ProfileMenu, SessionTimer } from './workspace'
 import { Discovery } from './discovery'
 import { Integrations } from './integrations'
-import { sound, stopSound } from '@/lib/sound'
+import { sound } from '@/lib/sound'
 import { DeviceWelcome } from './permissions'
-import { Call, Session } from './call'
+import { Call, IncomingCall, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
 type Panel = 'discover' | 'request' | 'create' | 'join' | 'requests' | 'invite'
@@ -506,17 +506,6 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
 
   const caller = data.friends.find((f) => f.id === data.ring?.caller)
   const ringing = !session && caller ? data.ring?.id : undefined
-  useEffect(() => {
-    if (!ringing) return
-    sound('ring')
-    const repeat = setInterval(() => sound('ring'), 3500)
-    const limit = setTimeout(() => clearInterval(repeat), 45000)
-    return () => {
-      clearInterval(repeat)
-      clearTimeout(limit)
-      stopSound('ring')
-    }
-  }, [ringing])
   const count = data.incoming.length
   const add = () => show(groups ? 'create' : 'request')
   return (
@@ -524,7 +513,6 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
       className={[
         'fz premium workspace',
         dev ? 'developer' : 'gamer',
-        thread ? 'selected' : '',
         sidebar,
         drawer ? 'drawer' : '',
         dev && tools ? 'docked' : '',
@@ -952,34 +940,27 @@ export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
       ) : (
         data.ring &&
         caller && (
-          <div className="ring glass" role="alert">
-            {caller.name} · Incoming {data.ring.video ? 'video' : 'audio'} call
-            <button
-              className="primary"
-              onClick={() => {
-                display(null)
-                show(null)
-                setSession({
-                  peer: caller,
-                  incoming: data.ring!.id,
-                  video: data.ring!.video,
-                })
-                setData({ ...data, ring: null })
-              }}
-            >
-              Answer
-            </button>
-            <button
-              onClick={() => {
-                setData((d) => ({ ...d, ring: null }))
-                api('end', { call: data.ring?.id })
-                  .then(sync)
-                  .catch(() => notify('Could not decline'))
-              }}
-            >
-              Decline
-            </button>
-          </div>
+          <IncomingCall
+            key={data.ring.id}
+            caller={caller}
+            video={data.ring.video}
+            answer={() => {
+              display(null)
+              show(null)
+              setSession({
+                peer: caller,
+                incoming: data.ring!.id,
+                video: data.ring!.video,
+              })
+              setData({ ...data, ring: null })
+            }}
+            decline={() => {
+              setData((d) => ({ ...d, ring: null }))
+              api('end', { call: data.ring?.id })
+                .then(sync)
+                .catch(() => notify('Could not decline'))
+            }}
+          />
         )
       )}
     </main>

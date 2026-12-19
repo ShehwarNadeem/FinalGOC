@@ -95,8 +95,7 @@ main.fz,
   color: var(--ink);
 }
 .fz .glass,
-.fz .stage,
-.fz.modal {
+.fz .stage {
   background:
     linear-gradient(135deg, #ffffff0d, transparent),
     color-mix(in srgb, var(--panel) 58%, transparent);
@@ -104,9 +103,7 @@ main.fz,
     inset 0 1px 0 #ffffff21,
     0 15px 40px color-mix(in srgb, var(--shadow) 20%, transparent);
 }
-.fz.modal,
 .fz .stickers,
-.fz .ring,
 .fz .notice,
 [data-surface='Solid'] .fz .glass {
   background: var(--panel);
@@ -255,9 +252,20 @@ main.fz,
 }
 .fz.modal.preferences {
   width: min(94vw, 510px);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  scrollbar-color: var(--shine) transparent;
   gap: 18px;
   padding: 26px;
   scrollbar-width: thin;
+}
+[data-palette='Daylight'] :is(.fz.modal, .accountShell) {
+  color-scheme: light;
+}
+.preferences fieldset {
+  min-width: 0;
 }
 .preferences h2,
 .prefActions,

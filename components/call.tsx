@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Settings2,
+  Bell,
+  BellOff,
   Phone,
   Volume2,
   Lock,
@@ -30,6 +32,67 @@ import {
 import { sound, stopSound } from '@/lib/sound'
 
 export type Session = { peer: Person; video: boolean; incoming?: string }
+
+export function IncomingCall({
+  caller,
+  video,
+  answer,
+  decline,
+}: {
+  caller: Person
+  video: boolean
+  answer: () => void
+  decline: () => void
+}) {
+  const [silent, silence] = useState(false)
+  useEffect(() => {
+    if (silent) return
+    sound('ring')
+    const repeat = setInterval(() => sound('ring'), 3500)
+    const limit = setTimeout(() => clearInterval(repeat), 45000)
+    return () => {
+      clearInterval(repeat)
+      clearTimeout(limit)
+      stopSound('ring')
+    }
+  }, [silent])
+
+  const TypeIcon = video ? Video : Phone
+  const ringtoneLabel = silent ? 'Resume ringtone' : 'Silence ringtone'
+  return (
+    <section className="incomingCall" aria-label="Incoming call">
+      <div className="callerIdentity">
+        <div className="callerAvatar" aria-hidden="true">
+          <Avatar p={caller} />
+          <span>
+            <TypeIcon />
+          </span>
+        </div>
+        <div role="alert" aria-atomic="true">
+          <strong title={caller.name}>{caller.name}</strong>
+          <span>Incoming {video ? 'video' : 'voice'} call</span>
+        </div>
+        <button
+          className="ringtoneControl"
+          aria-label={ringtoneLabel}
+          title={ringtoneLabel}
+          onClick={() => silence(!silent)}
+        >
+          {silent ? <BellOff /> : <Bell />}
+        </button>
+      </div>
+      <div className="incomingActions">
+        <button className="declineCall" onClick={decline}>
+          <PhoneOff /> Decline
+        </button>
+        <button className="answerCall" onClick={answer}>
+          <TypeIcon /> Answer
+        </button>
+      </div>
+    </section>
+  )
+}
+
 const camera = {
   width: { ideal: 1280 },
   height: { ideal: 720 },

@@ -1,3 +1,142 @@
+.workspace .incomingCall {
+  --answer: #08765c;
+  --decline: #ff9ead;
+  position: fixed;
+  z-index: 90;
+  top: max(18px, env(safe-area-inset-top));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(388px, calc(100% - 24px));
+  padding: 18px;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at top left, var(--shine), transparent 64%),
+    var(--panel);
+  border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--panel));
+  border-radius: 24px;
+  box-shadow:
+    0 16px 54px color-mix(in srgb, var(--shadow) 38%, transparent),
+    0 3px 10px #0001,
+    inset 0 1px #ffffff21;
+}
+[data-palette='Daylight'] .workspace .incomingCall {
+  --decline: #ac173d;
+}
+.callerIdentity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 15px;
+  align-items: center;
+}
+.callerAvatar {
+  position: relative;
+  margin: 3px;
+}
+.workspace .callerAvatar .portrait {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--panel),
+    0 0 0 5px var(--shine);
+}
+.callerAvatar > span:last-child {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--answer);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+}
+.callerAvatar svg {
+  width: 12px;
+  height: 12px;
+}
+.callerIdentity strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    700 19px/1.35 var(--display),
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.callerIdentity [role='alert'] span {
+  font-size: 13px;
+  color: var(--sub);
+}
+.incomingCall button.ringtoneControl {
+  width: 44px;
+  height: 44px;
+  background: var(--wash);
+  color: var(--sub);
+  border-radius: 50%;
+}
+.incomingActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.incomingCall .incomingActions button {
+  min-height: 46px;
+  padding: 10px 4px;
+  gap: 8px;
+}
+.incomingActions .answerCall {
+  background: var(--answer);
+  color: white;
+  box-shadow: inset 0 1px #ffffff30;
+}
+.incomingActions .declineCall {
+  background: color-mix(in srgb, var(--decline) 11%, var(--panel));
+  color: var(--decline);
+}
+.incomingCall button:hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+@media (max-width: 760px) {
+  .workspace .incomingCall {
+    top: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .incomingCall {
+    animation: incomingEnter 220ms ease-out;
+  }
+  .callerAvatar::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid var(--tint);
+    animation: callerPulse 1.75s ease-out infinite;
+  }
+  @keyframes incomingEnter {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes callerPulse {
+    from {
+      opacity: 0.7;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.34);
+    }
+  }
+}
+
 /* Video overlays use a fixed dark surface even when the workspace is light. */
 .fz.workspace .call.liveCall {
   isolation: isolate;

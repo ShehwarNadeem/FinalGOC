@@ -395,6 +395,7 @@ main.workspace.wideRail {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 .workspace .lobbyGrid button {
+  min-width: 0;
   background: transparent;
   border: 0;
   border-bottom: var(--rule);
@@ -468,9 +469,11 @@ main.fz.developer {
 }
 .developer .horizon h1 {
   font-size: clamp(26px, 3cqw, 40px);
+  letter-spacing: -0.035em;
   margin-top: 9px;
 }
 .developer .horizon h1 span {
+  margin-inline-start: 0.08em;
   color: var(--ink);
 }
 .developer .horizon p {
@@ -515,7 +518,7 @@ main.fz.developer {
   background: none;
 }
 .developer .lobbyGrid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .developer .lobby h3 {
   font-size: 17px;
