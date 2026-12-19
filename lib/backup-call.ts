@@ -32,6 +32,7 @@ export function backupCall(options: BackupOptions) {
     next = 0,
     last = Date.now(),
     retry = 0,
+    videoSize = 512,
     encoding = false,
     drawing = false
   let reconnectTimer: ReturnType<typeof setTimeout>
@@ -107,14 +108,16 @@ export function backupCall(options: BackupOptions) {
       !paired ||
       encoding ||
       !local.srcObject ||
+      local.readyState < 2 ||
       !local.videoWidth ||
       !socket ||
       socket.bufferedAmount > 1800
     )
       return
+    const stream = local.srcObject
     const ratio = Math.min(
       1,
-      512 / Math.max(local.videoWidth, local.videoHeight),
+      videoSize / Math.max(local.videoWidth, local.videoHeight),
     )
     frame.width = Math.max(1, Math.round(local.videoWidth * ratio))
     frame.height = Math.max(1, Math.round(local.videoHeight * ratio))
@@ -123,8 +126,16 @@ export function backupCall(options: BackupOptions) {
     frame.toBlob(
       async (blob) => {
         try {
-          if (blob && blob.size <= 41600 && !closed && local.srcObject)
-            send(2, new Uint8Array(await blob.arrayBuffer()))
+          if (!blob || closed || local.srcObject !== stream) return
+          // Five frames can land in one second. Leave headroom for speech,
+          // packet headers and network jitter under the 160 kB/s socket cap.
+          if (blob.size > 22000) {
+            videoSize = Math.max(160, Math.floor(videoSize * 0.75))
+            return
+          }
+          if (blob.size < 11000) videoSize = Math.min(512, videoSize + 32)
+          const bytes = new Uint8Array(await blob.arrayBuffer())
+          if (!closed && local.srcObject === stream) send(2, bytes)
         } finally {
           encoding = false
         }
