@@ -1,6 +1,7 @@
 import { deviceKey, validPacket, publish } from './events'
 import { notifyDevices } from './push'
 import { db } from './db'
+import { iceServers } from './ice-servers'
 import { inbox } from './inbox'
 import { topics, emojis } from './social'
 import { NextResponse } from 'next/server'
@@ -172,15 +173,18 @@ export async function runAction(
     return ok(room)
   }
   if (op === 'ice') {
-    const servers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }]
-    const { TURN_URL, TURN_USERNAME, TURN_CREDENTIAL } = process.env
-    if (TURN_URL && TURN_USERNAME && TURN_CREDENTIAL)
-      servers.push({
-        urls: TURN_URL,
-        username: TURN_USERNAME,
-        credential: TURN_CREDENTIAL,
-      })
-    return ok(servers)
+    if (
+      !peer ||
+      community ||
+      !(await db.friendship.findFirst({
+        where: { id: [me, peer].sort().join(':'), accepted: true },
+        select: { id: true },
+      }))
+    )
+      return fail('Choose a friend to call.')
+    return NextResponse.json(await iceServers(), {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
   }
   if (call) {
     const where = {
@@ -204,10 +208,37 @@ export async function runAction(
       })
       return saved.count ? ok() : fail('Call expired.')
     }
-    if (op === 'status') {
-      const row = await db.call.findFirst({ where })
+    if (op === 'candidates' && sdp) {
+      const row = await db.call.findFirst({
+        where,
+        select: { caller: true, callee: true },
+      })
+      if (!row) return fail('Call expired.')
+      const outgoing = row.caller === me
+      if (!(await validPacket(me, sdp, outgoing ? row.callee : row.caller)))
+        return fail('Cannot verify call devices.')
+      const change = await db.call.updateMany({
+        where,
+        data: outgoing ? { callerIce: sdp } : { calleeIce: sdp },
+      })
+      return change.count ? ok() : fail('Call expired.')
+    }
+    if (op === 'status' || op === 'routes') {
+      const row = await db.call.findFirst({
+        where,
+        select: {
+          caller: true,
+          callerIce: true,
+          calleeIce: true,
+          offer: op === 'status',
+          answer: op === 'status',
+        },
+      })
       if (!row) return ok(null)
-      return ok({ sdp: row.caller === me ? row.answer : row.offer })
+      return ok({
+        sdp: row.caller === me ? row.answer : row.offer,
+        candidates: row.caller === me ? row.calleeIce : row.callerIce,
+      })
     }
   }
   const id = [me, peer].sort().join(':')

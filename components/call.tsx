@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Settings2,
+  Phone,
+  Volume2,
   Lock,
   Maximize,
   Wifi,
@@ -16,7 +18,7 @@ import {
 import { Avatar } from './lobby'
 import { deviceList, encrypt, decrypt } from '@/lib/private-chat'
 import { api, Person } from '@/lib/social'
-import { description, attachMedia } from '@/lib/rtc'
+import { description, attachMedia, candidateExchange } from '@/lib/rtc'
 import { sound, stopSound } from '@/lib/sound'
 
 export type Session = { peer: Person; video: boolean; incoming?: string }
@@ -50,7 +52,7 @@ async function tune(
     /* Browsers without sender controls still adapt congestion natively. */
   }
 }
-type Status = { sdp: string | null } | null
+type Status = { sdp?: string | null; candidates?: string | null } | null
 
 export function Call({
   me,
@@ -86,11 +88,15 @@ export function Call({
     [safety, code] = useState('')
   const connection = useRef<RTCPeerConnection>()
   const [switching, switchDevice] = useState(false)
+  const [micReady, setMicReady] = useState(false)
   const [remoteMuted, quiet] = useState(false)
   const [audioBlocked, block] = useState(false)
+  const [network, setNetwork] = useState('Checking network…')
+  const [path, setPath] = useState('')
+  const connectedAt = useRef(0)
   useEffect(() => {
     if (status !== 'Connected') return
-    const started = Date.now()
+    const started = (connectedAt.current ||= Date.now())
     const timer = setInterval(() => {
       count(Math.floor((Date.now() - started) / 1000))
     }, 1000)
@@ -103,8 +109,17 @@ export function Call({
             report.state === 'succeeded' &&
             report.nominated &&
             report.currentRoundTripTime !== undefined
-          )
+          ) {
             measure(Math.round(1000 * report.currentRoundTripTime) + ' ms RTT')
+            const a = result.get(report.localCandidateId)
+            const b = result.get(report.remoteCandidateId)
+            if (a && b)
+              setPath(
+                a.candidateType === 'relay' || b.candidateType === 'relay'
+                  ? 'Relayed'
+                  : 'Direct',
+              )
+          }
         })
       } catch {}
     }, 3000)
@@ -139,7 +154,11 @@ export function Call({
       call = incoming,
       pc: RTCPeerConnection | undefined,
       timer: ReturnType<typeof setTimeout>,
-      timeout: ReturnType<typeof setTimeout>
+      timeout: ReturnType<typeof setTimeout>,
+      recovery: ReturnType<typeof setTimeout>,
+      exchange: ReturnType<typeof candidateExchange> | undefined,
+      established = false,
+      relay = false
     const end = (reason?: string) => {
       if (!gone) finish(reason)
     }
@@ -148,6 +167,8 @@ export function Call({
       gone = true
       clearTimeout(timer)
       clearTimeout(timeout)
+      clearTimeout(recovery)
+      exchange?.stop()
       if (channel.current?.readyState === 'open') channel.current.send('bye')
       pc?.close()
       connection.current = undefined
@@ -166,7 +187,7 @@ export function Call({
       )
     async function start() {
       void deviceList(me, peer, true).catch(() => {})
-      const ice = api<RTCIceServer[]>('ice').catch(() => [
+      const ice = api<RTCIceServer[]>('ice', { peer: peer.id }).catch(() => [
         { urls: 'stun:stun.l.google.com:19302' },
       ])
       const devices = await navigator.mediaDevices.getUserMedia({
@@ -184,6 +205,7 @@ export function Call({
       mic.current = devices.getAudioTracks()[0]
       visual.current = devices.getVideoTracks()[0]
       chooseMic(mic.current.getSettings().deviceId || '')
+      setMicReady(true)
       if (visual.current) {
         chooseLens(visual.current.getSettings().deviceId || '')
         visual.current.contentHint = 'motion'
@@ -191,14 +213,38 @@ export function Call({
       if (local.current) local.current.srcObject = devices
       const servers = await ice
       if (gone) return
-      const conn = (pc = new RTCPeerConnection({ iceServers: servers }))
+      relay = servers.some((s) =>
+        [s.urls].flat().some((uri) => /^turns?:/i.test(uri)),
+      )
+      setNetwork(relay ? 'Looking for a relay…' : 'Direct routes only')
+      const conn = (pc = new RTCPeerConnection({
+        iceServers: servers,
+        bundlePolicy: 'max-bundle',
+      }))
       connection.current = conn
+      conn.addEventListener('icecandidate', ({ candidate }) => {
+        if (gone || !relay) return
+        if (candidate?.type === 'relay') setNetwork('Relay available')
+        else if (!candidate)
+          setNetwork((prev) =>
+            prev === 'Relay available' ? prev : 'Relay unreachable',
+          )
+      })
+      const routes = (exchange = candidateExchange(conn, async (rows) => {
+        if (!call || gone) return
+        const sdp = await encrypt(me, peer, 'call-ice:' + call, rows)
+        if (!gone && !established) await api('candidates', { call, sdp })
+      }))
       const dc = (channel.current = conn.createDataChannel('controls', {
         negotiated: true,
         id: 0,
       }))
       dc.onopen = () => {
         if (gone) return
+        established = true
+        routes.stop()
+        clearTimeout(timer)
+        clearTimeout(recovery)
         sound('connected')
         void tune(sender.current, 720, 24, false)
         const fingerprints = [
@@ -224,6 +270,7 @@ export function Call({
               ),
             )
         dc.send(visual.current ? 'video' : 'audio')
+        if (mic.current?.enabled === false) dc.send('muted')
         setStatus('Connected')
         clearTimeout(timeout)
         if (call) void api('end', { call }).catch(() => {})
@@ -234,12 +281,27 @@ export function Call({
           quiet(e.data === 'muted')
         else showVideo(e.data === 'video')
       }
-      dc.onclose = () => end()
+      const unreachable = () =>
+        end(
+          relay
+            ? 'Could not connect through this network. Check Call settings or try another network.'
+            : 'No direct connection. Try another network. A TURN relay is not configured.',
+        )
+      dc.onclose = () => {
+        if (established) end()
+      }
       conn.onconnectionstatechange = () => {
-        if (conn.connectionState === 'failed')
-          end('Connection failed. This network may need a TURN relay.')
-        if (conn.connectionState === 'disconnected') setStatus('Reconnecting…')
-        if (conn.connectionState === 'connected') setStatus('Connected')
+        if (gone) return
+        clearTimeout(recovery)
+        if (
+          conn.connectionState === 'failed' ||
+          conn.connectionState === 'disconnected'
+        ) {
+          setStatus(established ? 'Reconnecting…' : 'Trying another route…')
+          recovery = setTimeout(unreachable, established ? 12000 : 8000)
+        }
+        if (conn.connectionState === 'connected' && established)
+          setStatus('Connected')
       }
       conn.ontrack = ({ track, receiver }) => {
         // A small target is a hint. The browser retains its own safety minimum.
@@ -260,7 +322,32 @@ export function Call({
           remote.current.srcObject = new MediaStream([track])
         }
       }
-      timeout = setTimeout(() => end('Call timed out.'), 55000)
+      let lastBatch = ''
+      async function apply(status: Status) {
+        const packet = status?.candidates
+        if (
+          gone ||
+          established ||
+          !packet ||
+          packet === lastBatch ||
+          !conn.remoteDescription
+        )
+          return
+        const batch = await decrypt(
+          me,
+          peer,
+          peer.id,
+          'call-ice:' + call,
+          packet,
+        )
+        await routes.apply(batch)
+        lastBatch = packet
+      }
+      function connecting() {
+        setStatus('Connecting…')
+        clearTimeout(timeout)
+        timeout = setTimeout(unreachable, 30000)
+      }
       if (incoming) {
         const offer = await api<Status>('status', { call })
         if (!offer?.sdp || gone) return end('Call expired.')
@@ -268,24 +355,19 @@ export function Call({
           type: 'offer',
           sdp: await decrypt(me, peer, peer.id, 'call-offer', offer.sdp),
         })
-        sender.current = await attachMedia(conn, mic.current, visual.current)
-        const sdp = await encrypt(
-          me,
-          peer,
-          'call-answer:' + incoming,
-          await description(conn, true),
-          true,
-        )
-        if (!gone) await api('answer', { call, sdp })
+        await apply(offer)
+        if (gone) return
+        sender.current = await attachMedia(conn, mic.current!, visual.current)
+        const localSdp = await description(conn, true)
+        const sdp = await encrypt(me, peer, 'call-answer:' + incoming, localSdp)
+        if (gone) return
+        connecting()
+        await api('answer', { call, sdp })
+        routes.start(localSdp)
       } else {
         sender.current = await attachMedia(conn, mic.current, visual.current)
-        const sdp = await encrypt(
-          me,
-          peer,
-          'call-offer',
-          await description(conn, false),
-          true,
-        )
+        const localSdp = await description(conn, false)
+        const sdp = await encrypt(me, peer, 'call-offer', localSdp)
         if (gone) return
         call = (
           await api<{ id: string }>('dial', { peer: peer.id, sdp, video })
@@ -294,27 +376,53 @@ export function Call({
           await api('end', { call })
           return
         }
+        routes.start(localSdp)
         setStatus('Ringing…')
-        const poll = async () => {
-          const answer = await api<Status>('status', { call })
-          if (gone) return
-          if (!answer) return end('Call declined or expired.')
-          if (answer.sdp) {
-            setStatus('Connecting…')
-            await conn.setRemoteDescription({
-              type: 'answer',
-              sdp: await decrypt(
-                me,
-                peer,
-                peer.id,
-                'call-answer:' + call,
-                answer.sdp,
-              ),
-            })
-          } else timer = setTimeout(() => poll().catch(fail), 420)
-        }
-        await poll()
+        timeout = setTimeout(() => end('No answer.'), 46000)
       }
+      let failures = 0
+      const poll = async () => {
+        if (gone || established) return
+        let result: Status
+        try {
+          result = await api<Status>(
+            conn.remoteDescription ? 'routes' : 'status',
+            { call },
+          )
+          failures = 0
+        } catch (e) {
+          if (gone || established) return
+          if (++failures > 3) throw e
+          timer = setTimeout(() => poll().catch(fail), 500 * failures)
+          return
+        }
+        if (gone || established) return
+        if (!result) {
+          // The other endpoint may already have opened the data channel.
+          if (!conn.remoteDescription) return end('Call declined or expired.')
+          return
+        }
+        if (!incoming && !conn.remoteDescription && result.sdp) {
+          connecting()
+          await conn.setRemoteDescription({
+            type: 'answer',
+            sdp: await decrypt(
+              me,
+              peer,
+              peer.id,
+              'call-answer:' + call,
+              result.sdp,
+            ),
+          })
+        }
+        await apply(result)
+        if (!gone && !established)
+          timer = setTimeout(
+            () => poll().catch(fail),
+            conn.remoteDescription ? 350 : 420,
+          )
+      }
+      await poll()
     }
     void start().catch(fail)
     window.addEventListener('pagehide', stop)
@@ -444,7 +552,13 @@ export function Call({
     }
   }
   return (
-    <div className="call liveCall">
+    <div
+      className="call liveCall"
+      role="dialog"
+      aria-modal="true"
+      aria-label={'Call with ' + peer.name}
+      data-connected={status === 'Connected'}
+    >
       <audio ref={audio} autoPlay />
       <video
         ref={remote}
@@ -454,20 +568,40 @@ export function Call({
         className={remoteVideo ? '' : 'audioOnly'}
       />
       <div className="calltitle">
-        <strong>{peer.name}</strong> · {status}
-        <small>
-          <Lock />
-          Encrypted · {Math.floor(duration / 60)}:
-          {String(duration % 60).padStart(2, '0')}{' '}
-          {quality && (
-            <>
-              <Wifi />
-              {quality}
-            </>
-          )}
-        </small>
-        {notice && <p>{notice}</p>}
+        <span className="callIcon">
+          {video || remoteVideo || mode ? <Video /> : <Phone />}
+        </span>
+        <div>
+          <strong>
+            {remoteVideo
+              ? peer.name
+              : mode === 'screen'
+                ? 'Sharing screen'
+                : video || mode
+                  ? 'Video call'
+                  : 'Voice call'}
+          </strong>
+          <small>
+            <Lock />
+            {status === 'Connected'
+              ? 'End-to-end encrypted'
+              : remoteVideo
+                ? status
+                : 'Encrypted setup'}
+            {status === 'Connected' && (
+              <time>
+                {Math.floor(duration / 60)}:
+                {String(duration % 60).padStart(2, '0')}
+              </time>
+            )}
+          </small>
+        </div>
       </div>
+      {notice && (
+        <div role="status" className="callNotice">
+          {notice}
+        </div>
+      )}
       <video
         ref={local}
         hidden={!mode}
@@ -478,20 +612,35 @@ export function Call({
       />
       {!remoteVideo && (
         <div className="speakerCard">
-          <Avatar p={peer} />
+          <div className="callHalo">
+            <Avatar p={peer} />
+          </div>
           <h2>{peer.name}</h2>
-          <span>
-            {remoteMuted
+          <span className="callState" role="status">
+            <i />
+            {status === 'Connected' && remoteMuted
               ? 'Microphone muted'
-              : status === 'Connected'
-                ? 'Voice call'
-                : status}
+              : status}
           </span>
+          {quality && status === 'Connected' && (
+            <small className="callQuality">
+              <Wifi />
+              {path && path + ' · '}
+              {quality}
+            </small>
+          )}
         </div>
       )}
       {prefs && (
         <section className="deviceSheet">
           <h3>Call settings</h3>
+          <div className="routeStatus">
+            <Wifi />{' '}
+            {path && status === 'Connected'
+              ? path + ' · ' + quality + ' · '
+              : ''}
+            {network}
+          </div>
           {(['audioinput', 'audiooutput', 'videoinput'] as const).map(
             (k, i) => {
               const label = ['Microphone', 'Speakers', 'Camera'][i]
@@ -568,13 +717,27 @@ export function Call({
           <button onClick={() => configure(false)}>Done</button>
         </section>
       )}
-      <div className="tools">
+      {audioBlocked && (
+        <button
+          className="callPlayback"
+          onClick={() =>
+            audio.current
+              ?.play()
+              .then(() => block(false))
+              .catch(() => setNotice('Check audio playback permissions.'))
+          }
+        >
+          <Volume2 /> Play audio
+        </button>
+      )}
+      <div className="callDock" role="group" aria-label="Call controls">
         <button
           aria-label="Call settings"
           aria-pressed={prefs}
           onClick={() => configure(!prefs)}
         >
           <Settings2 />
+          <span>Settings</span>
         </button>
         {remoteVideo && (
           <button
@@ -586,18 +749,13 @@ export function Call({
             }
           >
             <Maximize />
-          </button>
-        )}
-        {audioBlocked && (
-          <button
-            onClick={() => audio.current?.play().then(() => block(false))}
-          >
-            Play audio
+            <span>Expand</span>
           </button>
         )}
         <button
           aria-label={muted ? 'Unmute' : 'Mute'}
-          disabled={switching || status !== 'Connected'}
+          aria-pressed={muted}
+          disabled={switching || !micReady}
           onClick={() => {
             if (mic.current) mic.current.enabled = muted
             if (channel.current?.readyState === 'open')
@@ -607,13 +765,16 @@ export function Call({
           }}
         >
           {muted ? <MicOff /> : <Mic />}
+          <span>{muted ? 'Unmute' : 'Mute'}</span>
         </button>
         <button
           disabled={switching || status !== 'Connected'}
           aria-label="Toggle camera"
+          aria-pressed={mode === 'camera'}
           onClick={() => change('camera')}
         >
           {mode === 'camera' ? <VideoOff /> : <Video />}
+          <span>Camera</span>
         </button>
         <button
           disabled={
@@ -622,12 +783,15 @@ export function Call({
             typeof navigator.mediaDevices?.getDisplayMedia !== 'function'
           }
           aria-label="Toggle screen sharing"
+          aria-pressed={mode === 'screen'}
           onClick={() => change('screen')}
         >
           {mode === 'screen' ? <MonitorOff /> : <Monitor />}
+          <span>{mode === 'screen' ? 'Stop' : 'Share'}</span>
         </button>
         <button className="hang" aria-label="Hang up" onClick={() => finish()}>
           <PhoneOff />
+          <span>End</span>
         </button>
       </div>
     </div>

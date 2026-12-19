@@ -152,6 +152,8 @@ model Call {
   callee       String
   video        Boolean
   offer        String
+  callerIce    String?
+  calleeIce    String?
   answer       String?
   expires      DateTime
 

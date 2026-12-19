@@ -466,29 +466,6 @@ main.fz {
   right: 3%;
   border-radius: 20px;
 }
-.fz .calltitle,
-.fz .call .tools {
-  position: absolute;
-  background: #151733cc;
-  backdrop-filter: blur(18px);
-  padding: 14px 22px;
-  border-radius: 26px;
-}
-.fz .calltitle {
-  top: 5%;
-  left: 3%;
-  max-width: 65%;
-}
-.fz .call .tools {
-  bottom: 6%;
-}
-.fz .call button {
-  background: #ffffff29;
-  padding: 14px;
-}
-.fz .call .hang {
-  background: #ef4269;
-}
 @media (max-width: 760px) {
   main.fz {
     padding: 9px;

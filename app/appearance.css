@@ -177,10 +177,6 @@ main.fz,
 .fz .orbit i + i {
   color: var(--tint);
 }
-.fz .call {
-  background: radial-gradient(ellipse at center, var(--aura), var(--sky));
-  color: white;
-}
 .fz :focus-visible {
   outline-color: var(--ice);
 }

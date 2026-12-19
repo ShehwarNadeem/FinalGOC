@@ -1,0 +1,326 @@
+/* Video overlays use a fixed dark surface even when the workspace is light. */
+.fz.workspace .call.liveCall {
+  isolation: isolate;
+  overflow: hidden;
+  color-scheme: dark;
+  color: #fbfcff;
+  background-color: #090e1e;
+  background-image:
+    radial-gradient(ellipse 60% 78% at 50% 35%, #42368475, transparent 78%),
+    radial-gradient(ellipse 55% 80% at 98% 93%, #13667840, transparent),
+    radial-gradient(ellipse 60% 95% at 0 8%, #3d338557, transparent);
+}
+.liveCall::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#a5a6ff29 0.9px, transparent 1px) 50% 50% / 22px
+    22px;
+  mask-image: radial-gradient(ellipse, black, transparent 78%);
+  z-index: -2;
+}
+.fz .liveCall video:not(.self) {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #050714;
+}
+.fz .liveCall video.self {
+  top: max(18px, env(safe-area-inset-top));
+  right: 18px;
+  width: clamp(76px, 21vw, 280px);
+  border-radius: 16px;
+  box-shadow: 0 6px 36px #0005;
+  background: #101933;
+}
+.liveCall .calltitle,
+.liveCall .callDock,
+.liveCall .callNotice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background: #10172ef5;
+  color: #fff;
+  border: 1px solid #e6edff30;
+  box-shadow:
+    0 14px 45px #03071755,
+    inset 0 1px #fff1;
+  backdrop-filter: blur(24px);
+}
+.liveCall .calltitle {
+  top: max(18px, env(safe-area-inset-top));
+  left: 18px;
+  gap: 12px;
+  border-radius: 17px;
+  padding: 11px 18px 11px 12px;
+  max-width: calc(76vw - 42px);
+  overflow-wrap: anywhere;
+}
+.callIcon,
+.callHalo,
+.callQuality,
+.callState,
+.routeStatus,
+.liveCall .calltitle small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.callIcon {
+  border-radius: 13px;
+  padding: 11px;
+  color: #dfdbff;
+  background: #433b78;
+}
+.callIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.liveCall .calltitle strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.liveCall small {
+  color: #d0d9ef;
+}
+.liveCall .calltitle small {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+.liveCall time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #fff;
+}
+.liveCall small svg,
+.liveCall .routeStatus svg {
+  width: 15px;
+  height: 15px;
+  color: #79efd8;
+}
+.liveCall .speakerCard {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: min(88vw, 760px);
+  padding-bottom: 24px;
+}
+.callHalo {
+  position: relative;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  padding: 4px;
+  background: linear-gradient(135deg, #a29fff, #7061e8 45%, #61e3e6);
+  box-shadow:
+    0 0 0 12px #9184ff11,
+    0 0 68px 12px #7864ff4a;
+}
+.callHalo::before,
+.callHalo::after {
+  content: '';
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  border: 1px solid #aca2ff42;
+  pointer-events: none;
+}
+.callHalo::after {
+  inset: -30%;
+  opacity: 0.4;
+}
+.fz .liveCall .callHalo .portrait {
+  width: clamp(88px, 17vmin, 168px);
+  height: clamp(88px, 17vmin, 168px);
+  border-radius: 50%;
+  border: 4px solid #131932;
+  font-size: 34px;
+}
+.liveCall .portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.liveCall .speakerCard h2 {
+  font: 700 clamp(25px, 4vmin, 40px)/1.16 var(--display);
+  letter-spacing: -0.04em;
+  color: #fff;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 15px #090d1c70;
+}
+.liveCall .callState {
+  font-size: 16px;
+  font-weight: 600;
+  color: #e3e5ff;
+}
+.callState i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c4acff;
+  box-shadow: 0 0 12px #9d88ff;
+}
+[data-connected='true'] .callState i {
+  background: #5ce4bb;
+  box-shadow: 0 0 12px #4bfbd4;
+}
+.liveCall .callQuality {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.liveCall .callDock {
+  gap: 7px;
+  width: max-content;
+  max-width: calc(100vw - 14px);
+  bottom: max(24px, env(safe-area-inset-bottom));
+  border-radius: 26px;
+  padding: 10px;
+  justify-content: center;
+}
+.fz .call.liveCall .callDock button {
+  width: 74px;
+  min-width: 0;
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 2px;
+  color: #fff;
+  background: #29324e;
+  border: 1px solid #ffffff1f;
+  border-radius: 17px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fz .liveCall .callDock button svg.lucide {
+  width: 22px;
+  height: 22px;
+}
+.fz .call.liveCall .callDock button:disabled {
+  opacity: 1;
+  background: #1d2540;
+  color: #b2bdd9;
+}
+.fz .call.liveCall .callDock button[aria-pressed='true'] {
+  background: #614ace;
+}
+.fz .call.liveCall .callDock button.hang {
+  background: #cc2549;
+}
+.fz .call.liveCall .callDock button:enabled:hover {
+  filter: brightness(1.16);
+  transform: translateY(-2px);
+}
+.fz .call.liveCall button:focus-visible {
+  outline: 3px solid #86f3f1;
+  outline-offset: 2px;
+}
+.liveCall .callNotice,
+.fz .call.liveCall .callPlayback {
+  bottom: max(125px, calc(105px + env(safe-area-inset-bottom)));
+  padding: 10px 16px;
+  max-width: 90vw;
+  border-radius: 14px;
+  background: #252e52;
+  color: white;
+}
+.fz .call.liveCall .callPlayback {
+  position: absolute;
+}
+.liveCall .callNotice {
+  top: 110px;
+  bottom: auto;
+}
+.liveCall .deviceSheet {
+  bottom: max(125px, calc(105px + env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - 155px - env(safe-area-inset-bottom));
+}
+.liveCall .routeStatus {
+  font-size: 13px;
+  color: #d9e6ff;
+}
+.fz .liveCall .deviceSheet button {
+  background: #614ace;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liveCall[data-connected='false'] .callHalo:before {
+    animation: callWave 2.4s ease-out infinite;
+  }
+  @keyframes callWave {
+    from {
+      transform: scale(0.82);
+      opacity: 1;
+    }
+    to {
+      transform: scale(1.4);
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 540px), (max-height: 540px) {
+  .liveCall .callDock {
+    gap: 4px;
+    padding: 6px;
+    border-radius: 19px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .fz .call.liveCall .callDock button {
+    width: 60px;
+    min-height: 55px;
+    border-radius: 13px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .fz .liveCall .callDock button svg.lucide {
+    width: 20px;
+    height: 20px;
+  }
+  .liveCall .calltitle {
+    left: 10px;
+    top: max(12px, env(safe-area-inset-top));
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  .liveCall .calltitle small {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .liveCall .callIcon {
+    display: none;
+  }
+  .liveCall .deviceSheet {
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 112px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 360px) {
+  .fz .liveCall .callDock button span {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .liveCall .speakerCard {
+    gap: 5px;
+    padding-bottom: 38px;
+  }
+  .liveCall .callHalo {
+    margin-bottom: 6px;
+  }
+  .fz .liveCall .callHalo .portrait {
+    width: 64px;
+    height: 64px;
+  }
+  .liveCall .speakerCard h2 {
+    font-size: 21px;
+  }
+  .liveCall .callState {
+    font-size: 13px;
+  }
+  .liveCall .callQuality {
+    display: none;
+  }
+}
