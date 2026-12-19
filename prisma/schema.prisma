@@ -15,17 +15,31 @@ model Device {
   @@index([profileId])
 }
 
+model PushSubscription {
+  endpoint    String  @id
+  profileId   String
+  profile     Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  auth        String
+  p256dh      String
+  messages    Boolean @default(true)
+  communities Boolean @default(true)
+  updates     Boolean @default(true)
+
+  @@index([profileId])
+}
+
 model Profile {
+  subscriptions PushSubscription[]
   devices       Device[]
   seenAt        DateTime?
-  id            String       @id @default(uuid())
-  userId        String       @unique
-  sent          Friendship[] @relation("sent")
-  received      Friendship[] @relation("received")
+  id            String             @id @default(uuid())
+  userId        String             @unique
+  sent          Friendship[]       @relation("sent")
+  received      Friendship[]       @relation("received")
   messages      Message[]
   name          String
-  imageUrl      String       @db.Text
-  email         String       @db.Text
+  imageUrl      String             @db.Text
+  email         String             @db.Text
   activity      String?
   activityUntil DateTime?
   reactions     Reaction[]

@@ -1,4 +1,5 @@
 import { deviceKey, validPacket, publish } from './events'
+import { notifyDevices } from './push'
 import { db } from './db'
 import { topics, emojis, type Reaction } from './social'
 import { NextResponse } from 'next/server'
@@ -101,11 +102,15 @@ export async function runAction(
     if (!other || other.id === me)
       return fail('No other member found. Check their username.')
     const id = [me, other.id].sort().join(':')
-    const row = await db.friendship.upsert({
-      where: { id },
-      update: {},
-      create: { id, senderId: me, receiverId: other.id },
+    const added = await db.friendship.createMany({
+      data: [{ id, senderId: me, receiverId: other.id }],
+      skipDuplicates: true,
     })
+    if (added.count) {
+      notifyDevices('request', me, other.id)
+      return ok()
+    }
+    const row = await db.friendship.findUniqueOrThrow({ where: { id } })
     if (row.accepted) return fail('You are already friends.')
     if (row.receiverId === me)
       return fail('You already have a request from this person.')
@@ -162,11 +167,11 @@ export async function runAction(
     })
     if (!room) return fail('Invalid community invite code.')
     const key = { profileId: me, serverId: room.id }
-    await db.member.upsert({
-      where: { profileId_serverId: key },
-      create: key,
-      update: {},
+    const joined = await db.member.createMany({
+      data: [key],
+      skipDuplicates: true,
     })
+    if (joined.count) notifyDevices('joined', me, room.id)
     return ok(room)
   }
   if (op === 'ice') {
@@ -215,9 +220,13 @@ export async function runAction(
       accepted: false,
       ...(op === 'accept' ? { receiverId: me } : {}),
     }
-    if (op === 'accept')
-      await db.friendship.updateMany({ where, data: { accepted: true } })
-    else await db.friendship.deleteMany({ where })
+    if (op === 'accept') {
+      const accepted = await db.friendship.updateMany({
+        where,
+        data: { accepted: true },
+      })
+      if (accepted.count && peer) notifyDevices('accepted', me, peer)
+    } else await db.friendship.deleteMany({ where })
     return ok()
   }
   if (op === 'dial' && peer && sdp) {
@@ -302,20 +311,26 @@ export async function runAction(
       clientId,
       attachment,
     }
-    const row = await db.message.upsert({
-      where: { authorId_clientId: { authorId: me, clientId } },
-      create,
-      update: { clientId },
-      select: {
-        id: true,
-        createdAt: true,
-        text: true,
-        clientId: true,
-        sticker: true,
-        friendshipId: true,
-        communityId: true,
-      },
-    })
+    const select = {
+      id: true,
+      createdAt: true,
+      text: true,
+      clientId: true,
+      sticker: true,
+      friendshipId: true,
+      communityId: true,
+    } as const
+    let row
+    try {
+      row = await db.message.create({ data: create, select })
+      notifyDevices(community ? 'community' : 'message', me, community || peer!)
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error
+      row = await db.message.findUniqueOrThrow({
+        where: { authorId_clientId: { authorId: me, clientId } },
+        select,
+      })
+    }
     if (
       row.communityId !== (community ?? null) ||
       row.friendshipId !==

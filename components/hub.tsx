@@ -65,6 +65,7 @@ import { ProfileMenu, SessionTimer } from './workspace'
 import { Discovery } from './discovery'
 import { Integrations } from './integrations'
 import { sound, stopSound } from '@/lib/sound'
+import { DeviceWelcome } from './permissions'
 import { Call, Session } from './call'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
@@ -217,7 +218,8 @@ export function Hub({ me }: { me: Person }) {
     return () => window.removeEventListener('keydown', jump)
   }, [session])
   const seq = useRef(0),
-    first = useRef(true)
+    first = useRef(true),
+    pendingRoute = useRef<string>('')
   const active = useRef(thread),
     cursor = useRef<number>(),
     seen = useRef(new Map<string, number>())
@@ -268,18 +270,33 @@ export function Hub({ me }: { me: Person }) {
       setData(result)
       disconnect(false)
       ready(true)
-      if (first.current) {
-        first.current = false
-        const url = new URL(location.href)
-        const room = result.communities.find(
-          (r) => r.id === url.searchParams.get('community'),
+      if (first.current || pendingRoute.current) {
+        const params = new URLSearchParams(
+          pendingRoute.current || location.search,
         )
-        if (room && !thread) {
-          tab(true)
-          active.current = room
-          select(room)
-        }
-        if (url.searchParams.has('community'))
+        pendingRoute.current = ''
+        first.current = false
+        const targetThread =
+          result.communities.find((r) => r.id === params.get('community')) ||
+          result.friends.find((r) => r.id === params.get('chat'))
+        if (targetThread && targetThread.id !== thread?.id) {
+          open(null)
+          display(null)
+          setDrawer(false)
+          setTools(false)
+          tab(!!targetThread.community)
+          firstId.current = undefined
+          cursor.current = undefined
+          active.current = targetThread
+          select(targetThread)
+          setData({ ...result, messages: [], reactions: [] })
+          filter('')
+        } else if (params.has('requests')) open('requests')
+        if (
+          params.has('requests') ||
+          params.has('community') ||
+          params.has('chat')
+        )
           history.replaceState(null, '', '/')
       }
     } catch {
@@ -302,10 +319,22 @@ export function Hub({ me }: { me: Person }) {
         void tick()
       }
     }
+    function navigate(event: MessageEvent) {
+      if (
+        event.data?.type !== 'notification' ||
+        typeof event.data.route !== 'string'
+      )
+        return
+      pendingRoute.current = event.data.route
+      clearTimeout(timer)
+      void tick()
+    }
+    navigator.serviceWorker?.addEventListener('message', navigate)
     void tick()
     document.addEventListener('visibilitychange', refresh)
     return () => {
       live = false
+      navigator.serviceWorker?.removeEventListener('message', navigate)
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
@@ -449,6 +478,12 @@ export function Hub({ me }: { me: Person }) {
         dev && tools ? 'docked' : '',
       ].join(' ')}
     >
+      {user && (
+        <DeviceWelcome
+          userId={user.id}
+          paused={!!(ringing || session || panel || overlay || thread)}
+        />
+      )}
       <header className="top glass">
         <div className="identity">
           <button

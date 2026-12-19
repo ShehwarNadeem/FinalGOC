@@ -1,7 +1,8 @@
 'use client'
 
 import Image from 'next/image'
-import { useUser, UserProfile, SignOutButton } from '@clerk/nextjs'
+import { useUser, UserProfile, useClerk } from '@clerk/nextjs'
+import { PermissionPanel, disconnectPush } from './permissions'
 import { InstallButton } from './install'
 import {
   Check,
@@ -15,7 +16,7 @@ import {
   configureSound,
   defaultSound,
   sound,
-  stopSound,
+  startLaunch,
   unlockSound,
   SoundSettings,
 } from '@/lib/sound'
@@ -109,6 +110,7 @@ export function SettingsButton() {
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { user } = useUser()
+  const { signOut } = useClerk()
   const [profile, selectProfile] = useState(false)
   const account = profile && !!user
   const [prefs, setPrefs] = useState(defaults)
@@ -144,6 +146,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     update()
     const initial = readSettings()
     configureSound(initial.audio)
+    startLaunch()
     setPrefs(initial)
     if (!media.matches && initial.intro === 'On') play(1)
     const sync = (event: StorageEvent) => {
@@ -155,11 +158,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('storage', sync)
     window.addEventListener('pointerdown', unlockSound, true)
+    window.addEventListener('pointerup', unlockSound, true)
+    window.addEventListener('touchend', unlockSound, true)
     window.addEventListener('keydown', unlockSound, true)
     media.addEventListener('change', update)
     return () => {
       window.removeEventListener('storage', sync)
       window.removeEventListener('pointerdown', unlockSound, true)
+      window.removeEventListener('pointerup', unlockSound, true)
+      window.removeEventListener('touchend', unlockSound, true)
       window.removeEventListener('keydown', unlockSound, true)
       media.removeEventListener('change', update)
     }
@@ -167,13 +174,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!intro) return
-    sound('launch')
+    if (intro !== 1) sound('launch')
     const dismiss = () => play(0)
     const timer = setTimeout(dismiss, 1500)
     window.addEventListener('keydown', dismiss)
     return () => {
       clearTimeout(timer)
-      stopSound('launch')
       window.removeEventListener('keydown', dismiss)
     }
   }, [intro])
@@ -266,11 +272,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
                       : 'Profile and security'}
                   </DialogDescription>
                 </div>
-                <SignOutButton
-                  signOutCallback={() => window.location.assign('/sign-in')}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await disconnectPush().catch(() => {})
+                    await signOut(() => window.location.assign('/sign-in'))
+                  }}
                 >
-                  <button type="button">Sign out</button>
-                </SignOutButton>
+                  Sign out
+                </button>
               </header>
               <div className="profileFrame">
                 <UserProfile
@@ -291,6 +301,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
               </div>
               <InstallButton />
               {options('palette', 'Theme')}
+              {user && (
+                <div>
+                  <h3 className="deviceHeading">Device access</h3>
+                  <PermissionPanel userId={user.id} />
+                </div>
+              )}
               <fieldset className="soundOptions">
                 <legend>Sound effects</legend>
                 <div className="soundVolume">

@@ -34,6 +34,8 @@ const clips = new Map<Cue, AudioBuffer>()
 const pending = new Map<Cue, number>()
 const playing = new Map<Cue, { node: AudioBufferSourceNode; gain: GainNode }>()
 let lastAlert = -Infinity
+let launched = false
+let awaitingLaunch = false
 
 function enabled(cue: Cue) {
   return settings.enabled && settings.volume > 0 && settings[group(cue)]
@@ -41,6 +43,7 @@ function enabled(cue: Cue) {
 
 export function configureSound(value: SoundSettings) {
   settings = value
+  if (!enabled('launch')) awaitingLaunch = false
   playing.forEach((_, cue) => {
     if (!enabled(cue)) stopSound(cue)
   })
@@ -62,8 +65,20 @@ function setup() {
   return context
 }
 
-// A user gesture can unlock Web Audio. Never enqueue a blocked launch cue
-// to play over a conversation later.
+// One launch per document, independent of animation and React remounts.
+export function startLaunch() {
+  if (launched) return
+  launched = true
+  awaitingLaunch = enabled('launch')
+  if (awaitingLaunch) unlockSound()
+}
+
+function flushLaunch(ctx: AudioContext) {
+  if (awaitingLaunch && ctx.state === 'running') {
+    awaitingLaunch = false
+    play('launch', ctx)
+  }
+}
 export function unlockSound() {
   if (
     !settings.enabled ||
@@ -73,7 +88,12 @@ export function unlockSound() {
     return
   try {
     const ctx = setup()
-    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    if (ctx.state === 'running') flushLaunch(ctx)
+    else
+      void ctx
+        .resume()
+        .then(() => flushLaunch(ctx))
+        .catch(() => {})
   } catch {}
 }
 export function stopSound(cue: Cue) {
@@ -91,7 +111,7 @@ export function sound(cue: Cue) {
     if (ctx.state !== 'running') {
       const start = performance.now()
       pending.set(cue, start)
-      // Drop stale cues, including the startup tone on autoplay-restricted devices.
+      // Only short-lived interactions expire. Startup uses flushLaunch.
       void ctx
         .resume()
         .then(() => {

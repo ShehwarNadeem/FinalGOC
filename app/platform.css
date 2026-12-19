@@ -23,10 +23,27 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
 .installStatus {
   padding: 10px 14px;
   border-radius: 14px;
-  color: #e1dcff;
+  color: var(--tint, #e1dcff);
   background: linear-gradient(125deg, #8667fe38, #67dafe12);
   border: 1px solid #bdafff42;
   justify-content: center;
+}
+.gateway .accessTools .installButton:not(.compactInstall) {
+  color: #eeeaff;
+}
+[data-palette='Daylight'] .fz .sending small button,
+[data-palette='Daylight'] .workspace .messageMeta button:hover,
+[data-palette='Daylight'] .workspace .projectItem [aria-pressed='true'] {
+  color: #a11c42;
+}
+[data-palette='Daylight'] .productGrid button:nth-child(3n + 1) svg {
+  color: #994115;
+}
+[data-palette='Daylight'] .productGrid button:nth-child(3n + 2) svg {
+  color: var(--tint);
+}
+[data-palette='Daylight'] .miniMusic button.restore {
+  color: #056537;
 }
 .guideSteps {
   display: flex;
@@ -44,7 +61,7 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
 }
 .guideSteps p {
   margin-top: 6px;
-  color: #cbcfe9;
+  color: var(--sub);
   line-height: 1.65;
 }
 .guideSteps svg {
@@ -238,7 +255,7 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
     font-size: 19px;
   }
   .fz .top .tools .compactInstall {
-    color: #bdafff;
+    color: var(--tint);
   }
   .gateway .accessTools {
     gap: 5px;

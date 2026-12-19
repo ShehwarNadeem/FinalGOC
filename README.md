@@ -87,6 +87,8 @@ NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/
 
 UPLOADTHING_SECRET=
 UPLOADTHING_APP_ID=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
 ```
 
 ### 3. Set up the database and start FuZion
@@ -100,6 +102,21 @@ npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000) and sign in to add a friend.
+
+## Notifications and device access
+
+Open Preferences → Device access on each device. Enable notifications, select
+categories and send a test. On iPhone or iPad, add FuZion to the Home Screen
+and launch from that icon on iOS or iPadOS 16.4 or later. Microphone and camera
+permission checks release the device immediately. If the browser blocks startup
+audio, the intro plays on the first interaction when interface sounds are on.
+
+For a separate deployment, generate one VAPID pair using
+`npx web-push generate-vapid-keys`. Store the private key only in the server
+environment. Keep the pair stable across releases. Push requires HTTPS outside
+localhost. Alerts contain generic descriptions and navigation targets.
+To announce a release, increment the shell version in `public/sw.js`.
+Opted-in devices show the update when the new worker activates.
 
 ## Chat privacy and delivery
 
