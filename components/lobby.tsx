@@ -44,17 +44,32 @@ export function Avatar({ p }: { p: Person }) {
     </span>
   )
 }
+export function presence(t: Thread) {
+  if (!t.seenAt) return ''
+  const last = new Date(t.seenAt)
+  return Date.now() - last.getTime() < 75000
+    ? 'Online'
+    : 'Last seen ' +
+        last.toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+}
 export function summary(t: Thread) {
   return t.community
     ? t.members === 1
       ? '1 member'
       : (t.members || 0) + ' members'
-    : t.activity || 'Direct message'
+    : [presence(t), t.activity].filter(Boolean).join(' · ') || 'Direct message'
 }
 export function ThreadLabel({ item }: { item: Thread }) {
   return (
     <>
-      <Avatar p={item} />
+      <span className={presence(item) === 'Online' ? 'availableNow' : ''}>
+        <Avatar p={item} />
+      </span>
       <span className="playerLabel">
         <strong>{item.name}</strong>
         <small>

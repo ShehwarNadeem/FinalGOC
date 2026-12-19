@@ -7,7 +7,17 @@ datasource db {
   url      = env("FUZION_DATABASE_URL")
 }
 
+model Device {
+  key       String  @id
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
 model Profile {
+  devices       Device[]
+  seenAt        DateTime?
   id            String       @id @default(uuid())
   userId        String       @unique
   sent          Friendship[] @relation("sent")
@@ -90,6 +100,7 @@ model Friendship {
 }
 
 model Message {
+  attachment   String?     @db.Text
   clientId     String?
   reactions    Reaction[]
   id           Int         @id @default(autoincrement())
@@ -103,8 +114,8 @@ model Message {
   sticker      Boolean     @default(false)
   createdAt    DateTime    @default(now())
 
-  @@index([friendshipId, id])
   @@unique([authorId, clientId])
+  @@index([friendshipId, id])
   @@index([communityId, id])
 }
 

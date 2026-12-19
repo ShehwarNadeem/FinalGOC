@@ -26,6 +26,7 @@ export type Person = {
 }
 export type Thread = Person &
   Activity & {
+    seenAt?: string | null
     preview?: string
     members?: number
     topic?: string | null
@@ -35,6 +36,9 @@ export type Thread = Person &
     latestMine?: boolean
   }
 export type ChatMessage = {
+  secure?: boolean
+  locked?: boolean
+  file?: { name: string; size: number; secret: string; nonce: string }
   clientId?: string | null
   id: number
   author: Person
@@ -44,6 +48,7 @@ export type ChatMessage = {
 }
 export type Ring = { id: string; caller: string; video: boolean }
 export type Snapshot = Activity & {
+  removed?: number[]
   reactions: Reaction[]
   friends: Thread[]
   incoming: Person[]

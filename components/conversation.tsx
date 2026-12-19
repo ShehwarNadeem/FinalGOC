@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Search, SmilePlus } from 'lucide-react'
 import { api, ChatMessage, emojis, Reaction, Thread } from '@/lib/social'
+import { readable } from '@/lib/private-chat'
 import { sound } from '@/lib/sound'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
@@ -87,12 +88,15 @@ export function Reactions({
 }
 
 export function MessageSearch({
+  me,
   thread,
   close,
 }: {
+  me: string
   thread: Thread
   close: () => void
 }) {
+  const [cursor, setCursor] = useState<number>()
   const [query, type] = useState('')
   const [rows, show] = useState<ChatMessage[]>([])
   const [more, setMore] = useState(false)
@@ -102,14 +106,38 @@ export function MessageSearch({
     if (!query.trim() || busy) return
     wait(true)
     try {
-      const res = await api<ChatMessage[]>('search', {
-        ...target(thread),
-        text: query,
-        before: older ? rows.at(-1)?.id : undefined,
-      })
-      show(older ? [...rows, ...res] : res)
-      setMore(res.length === 25)
-      setInfo(res.length || older ? '' : 'No matching messages.')
+      const matches: ChatMessage[] = []
+      let before = older ? cursor : undefined
+      let morePages = true
+      for (let page = 0; page < 5 && morePages; page++) {
+        const batch: ChatMessage[] = await api('history', {
+          ...target(thread),
+          before,
+        })
+        before = batch[0]?.id
+        morePages = batch.length === 50
+        const clear = await Promise.all(
+          batch.reverse().map((m) => readable(me, thread, m)),
+        )
+        matches.push(
+          ...clear.filter(
+            (m) =>
+              !m.locked &&
+              m.text.toLowerCase().includes(query.trim().toLowerCase()),
+          ),
+        )
+        if (matches.length >= 25) break
+      }
+      setCursor(before)
+      show(older ? [...rows, ...matches] : matches)
+      setMore(morePages)
+      setInfo(
+        matches.length || older
+          ? ''
+          : morePages
+            ? 'No matches in recent messages.'
+            : 'No matching messages.',
+      )
     } catch {
       setInfo('Search failed. Please retry.')
     } finally {
@@ -169,7 +197,7 @@ export function MessageSearch({
           {info && <p role="status">{info}</p>}
           {more && (
             <button disabled={busy} onClick={() => search(true)}>
-              More results
+              Search older messages
             </button>
           )}
         </div>

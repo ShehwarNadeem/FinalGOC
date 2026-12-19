@@ -115,6 +115,24 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [intro, play] = useState(0)
   const [saved, setSaved] = useState(true)
+  const [profileColors, colors] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!account || !open) return
+    const style = getComputedStyle(
+      document.querySelector('main.workspace') || document.documentElement,
+    )
+    const read = (v: string) => style.getPropertyValue('--' + v).trim()
+    if (read('ink'))
+      colors({
+        colorBackground: read('panel'),
+        colorText: read('ink'),
+        colorTextSecondary: read('sub'),
+        colorInputBackground: read('sky'),
+        colorInputText: read('ink'),
+        colorPrimary: read('accent'),
+        colorDanger: prefs.palette === 'Daylight' ? '#aa2143' : '#ff899b',
+      })
+  }, [account, open, prefs.palette])
   const [reduced, setReduced] = useState(false)
 
   useEffect(() => {
@@ -254,7 +272,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
                   <button type="button">Sign out</button>
                 </SignOutButton>
               </header>
-              <UserProfile routing="virtual" />
+              <div className="profileFrame">
+                <UserProfile
+                  routing="virtual"
+                  appearance={{ variables: profileColors }}
+                />
+              </div>
             </>
           ) : (
             <>

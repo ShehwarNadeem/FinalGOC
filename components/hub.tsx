@@ -3,6 +3,10 @@ import { useUser } from '@clerk/nextjs'
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Trash2,
+  Lock,
+  Paperclip,
+  Download,
   ArrowLeft,
   Check,
   ChevronRight,
@@ -47,6 +51,15 @@ import {
   summary,
 } from './lobby'
 import { target, Reactions, MessageSearch } from './conversation'
+import {
+  register,
+  encrypt,
+  readable,
+  packFile,
+  download,
+  verification,
+} from '@/lib/private-chat'
+import { useLiveChat } from './live-chat'
 import { Spark } from './spark'
 import { ProfileMenu, SessionTimer } from './workspace'
 import { Discovery } from './discovery'
@@ -88,6 +101,21 @@ export function Hub({ me }: { me: Person }) {
   const [offline, disconnect] = useState(false),
     [loaded, ready] = useState(false)
   const [overlay, display] = useState<'activity' | 'jump' | null>(null)
+  useEffect(() => {
+    void register(me.id).catch(() =>
+      notify('Device keys unavailable. Check browser storage and reload.'),
+    )
+    const mark = () => {
+      if (!document.hidden) void api('presence').catch(() => {})
+    }
+    mark()
+    const clock = setInterval(mark, 30000)
+    document.addEventListener('visibilitychange', mark)
+    return () => {
+      clearInterval(clock)
+      document.removeEventListener('visibilitychange', mark)
+    }
+  }, [me.id])
   const [dev, setDev] = useState(false)
   const [sidebar, setSidebar] = useState('normalRail')
   const [mobile, setMobile] = useState(false)
@@ -261,36 +289,16 @@ export function Hub({ me }: { me: Person }) {
   useEffect(() => {
     let live = true,
       timer: ReturnType<typeof setTimeout>
-    let generation = 0,
-      nextSync = 0
+    let generation = 0
     async function tick() {
       const cycle = ++generation
-      if (!thread || document.hidden || Date.now() >= nextSync) {
-        await sync()
-        nextSync = Date.now() + 3000
-      } else {
-        const version = seq.current
-        try {
-          const rows = await api<ChatMessage[]>('updates', {
-            ...target(thread),
-            after: cursor.current ?? 0,
-          })
-          if (live && version === seq.current && rows.length) {
-            cursor.current = rows.at(-1)?.id
-            firstId.current ??= rows[0].id
-            setData((old) => ({ ...old, messages: rows }))
-          }
-        } catch {
-          nextSync = 0
-        }
-      }
-      if (live && generation === cycle)
-        timer = setTimeout(tick, document.hidden ? 10000 : thread ? 500 : 3500)
+      await sync()
+      if (live && cycle === generation)
+        timer = setTimeout(tick, document.hidden ? 10000 : 3200)
     }
     function refresh() {
       if (!document.hidden) {
         clearTimeout(timer)
-        nextSync = 0
         void tick()
       }
     }
@@ -660,6 +668,7 @@ export function Hub({ me }: { me: Person }) {
               }}
               me={me}
               messages={data.messages}
+              deleted={data.removed}
               sync={sync}
               back={() => pick(null)}
               invite={() => show('invite')}
@@ -850,7 +859,7 @@ export function Hub({ me }: { me: Person }) {
         </DialogContent>
       </Dialog>
       {session ? (
-        <Call session={session} finish={finish} />
+        <Call me={me.id} session={session} finish={finish} />
       ) : (
         data.ring &&
         caller && (
@@ -896,6 +905,7 @@ function Chat({
   thread,
   me,
   messages,
+  deleted,
   sync,
   back,
   invite,
@@ -909,6 +919,7 @@ function Chat({
   thread: Thread
   me: Person
   messages: ChatMessage[]
+  deleted?: number[]
   sync: () => Promise<void>
   back: () => void
   invite: () => void
@@ -929,6 +940,7 @@ function Chat({
     clientId: string
     text: string
     sticker: boolean
+    file?: File
     failed?: boolean
   }
   const [pending, queue] = useState<Outgoing[]>([])
@@ -952,7 +964,24 @@ function Chat({
   )
   const [log, setLog] = useState<ChatMessage[]>([]),
     [more, setMore] = useState(true)
+  const { typing, indicate, receive, removed, erase, loading, failed } =
+    useLiveChat(me.id, thread, merge)
+  const [safety, verify] = useState('')
+  const [confirm, ask] = useState<number>()
+  const file = useRef<HTMLInputElement>(null)
+  const tombstones = new Set([...(deleted || []), ...removed])
+  async function remove(id: number) {
+    try {
+      await api('delete', { ...target(thread), messageId: id })
+      erase((old) => [...old, id])
+      ask(undefined)
+      sound('off')
+    } catch {
+      notify('Could not delete message.')
+    }
+  }
   function type(value: string) {
+    indicate(!!value.trim())
     setDraft(value)
     try {
       if (value) sessionStorage.setItem(draftKey, value)
@@ -965,13 +994,13 @@ function Chat({
   const area = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   useEffect(() => {
-    if (messages.length) merge(messages)
-  }, [messages, merge])
+    if (messages.length) receive(messages)
+  }, [messages, receive])
   const last = log.at(-1)?.id
   useEffect(() => {
     if (pinned.current && area.current)
       area.current.scrollTop = area.current.scrollHeight
-  }, [last, pending.length])
+  }, [last, pending.length, typing])
   async function older() {
     try {
       const rows = await api<ChatMessage[]>('history', {
@@ -983,39 +1012,61 @@ function Chat({
         void sync()
       }
       setMore(rows.length === 50)
-      setLog((old) => [
-        ...rows,
-        ...old.filter((m) => m.id > (rows.at(-1)?.id || 0)),
-      ])
+      merge(await Promise.all(rows.map((m) => readable(me.id, thread, m))))
     } catch {
       notify('History unavailable.')
     }
   }
-  function send(text: string, sticker = false) {
+  function send(text: string, sticker = false, attachment?: File) {
     if (!text.trim()) return
-    const item = { text: text.trim(), sticker, clientId: crypto.randomUUID() }
-    if (!sticker) type('')
+    if (attachment && attachment.size > 2 * 1024 * 1024) {
+      notify('Choose a file up to 2 MB.')
+      return
+    }
+    const item = {
+      text: text.trim(),
+      sticker,
+      clientId: crypto.randomUUID(),
+      file: attachment,
+    }
+    if (!sticker && !attachment) type('')
     toggle(false)
     pinned.current = true
     queue((old) => [...old, item])
     void deliver(item)
   }
-  async function deliver(item: Outgoing) {
+  async function deliver(item: Outgoing, renew = false) {
     const { text, sticker, clientId } = item
     if (item.failed)
       queue((old) =>
         old.map((m) => (m === item ? { ...item, failed: false } : m)),
       )
     try {
+      const packed = item.file ? await packFile(item.file) : undefined
+      const cipher = await encrypt(
+        me.id,
+        thread,
+        'message:' + clientId,
+        { text, sticker, file: packed?.file },
+        item.failed || renew,
+      )
       const row = await api<Omit<ChatMessage, 'author'>>('send', {
         ...target(thread),
         clientId,
-        text,
-        sticker,
+        text: cipher,
+        attachment: packed?.attachment,
       })
-      merge([{ ...row, author: me }])
+      receive([{ ...row, author: me }])
       sound(sticker ? 'sticker' : 'send')
     } catch (e) {
+      if (
+        !renew &&
+        e instanceof Error &&
+        e.message.includes('Device list changed')
+      ) {
+        void deliver(item, true)
+        return
+      }
       queue((old) =>
         old.map((m) => (m.clientId === clientId ? { ...m, failed: true } : m)),
       )
@@ -1036,6 +1087,17 @@ function Chat({
             {summary(thread)}
           </small>
         </strong>
+        <button
+          aria-label="Verify encryption"
+          title="Verify encryption"
+          onClick={() =>
+            void verification(me.id, thread)
+              .then((code) => verify(code || 'Unavailable'))
+              .catch(() => notify('Cannot load verification code.'))
+          }
+        >
+          <Lock />
+        </button>
         <button
           title="Search messages"
           aria-label="Search messages"
@@ -1085,7 +1147,12 @@ function Chat({
         {more && log.length >= 50 && (
           <button onClick={older}>Earlier messages</button>
         )}
-        {!log.length && !pending.length && (
+        {!log.length && !pending.length && (failed || loading) && (
+          <p role="status" className="historyState">
+            {failed ? 'Reconnecting to chat…' : 'Opening chat…'}
+          </p>
+        )}
+        {!loading && !log.length && !pending.length && (
           <div className="empty">
             <Spark />
             <h2>
@@ -1100,27 +1167,75 @@ function Chat({
             </p>
           </div>
         )}
-        {log.map((m) => (
-          <article key={m.id} className={m.author.id === me.id ? 'mine' : ''}>
-            <small>
-              {m.author.name} ·{' '}
-              {new Date(m.createdAt).toLocaleString([], {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </small>
-            {m.sticker ? <Spark mood={m.text} /> : <p>{m.text}</p>}
-            <Reactions
-              id={m.id}
-              rows={byMessage.get(m.id) || []}
-              thread={thread}
-              sync={sync}
-              notify={notify}
-            />
-          </article>
-        ))}
+        {log.map((m) =>
+          !m.text || tombstones.has(m.id) ? (
+            <article key={m.id} className="removed">
+              <small>Message deleted</small>
+            </article>
+          ) : (
+            <article key={m.id} className={m.author.id === me.id ? 'mine' : ''}>
+              <small>
+                {m.author.name} ·{' '}
+                {new Date(m.createdAt).toLocaleString([], {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </small>
+              {m.file ? (
+                <button
+                  className="downloadFile"
+                  onClick={() =>
+                    void download(thread, m).catch(() =>
+                      notify('File unavailable or failed verification.'),
+                    )
+                  }
+                >
+                  <Download />
+                  {m.file.name} · {Math.ceil(m.file.size / 1024)} KB
+                </button>
+              ) : m.sticker ? (
+                <Spark mood={m.text} />
+              ) : (
+                <p>{m.text}</p>
+              )}
+              <div className="messageMeta">
+                <small>
+                  {m.secure
+                    ? 'Encrypted'
+                    : m.locked
+                      ? 'Locked'
+                      : 'Legacy · unencrypted'}
+                </small>
+                {m.author.id === me.id &&
+                  (confirm === m.id ? (
+                    <>
+                      <button onClick={() => void remove(m.id)}>
+                        Delete for everyone
+                      </button>
+                      <button onClick={() => ask(undefined)}>Cancel</button>
+                    </>
+                  ) : (
+                    <button
+                      title="Delete message"
+                      aria-label="Delete message"
+                      onClick={() => ask(m.id)}
+                    >
+                      <Trash2 />
+                    </button>
+                  ))}
+              </div>
+              <Reactions
+                id={m.id}
+                rows={byMessage.get(m.id) || []}
+                thread={thread}
+                sync={sync}
+                notify={notify}
+              />
+            </article>
+          ),
+        )}
         {pending.map((m) => (
           <article key={m.clientId} className="mine sending">
             <small role="status">
@@ -1135,9 +1250,38 @@ function Chat({
             {m.sticker ? <Spark mood={m.text} /> : <p>{m.text}</p>}
           </article>
         ))}
+        {typing && (
+          <article className="typingBubble" role="status">
+            <small>{typing.name} is typing</small>
+            <p aria-hidden>
+              <i />
+              <i />
+              <i />
+            </p>
+          </article>
+        )}
       </div>
+      <Dialog open={!!safety} onOpenChange={() => verify('')}>
+        <DialogContent className="fz modal">
+          <DialogTitle>Verify device keys</DialogTitle>
+          <p>
+            Compare this code with {thread.name} through a separate trusted
+            channel. It changes when devices or members change.
+          </p>
+          <code>{safety}</code>
+          <p>
+            New messages, stickers and files are encrypted for registered
+            devices. Clearing site data loses your history key. Reactions,
+            presence and timing remain visible to FuZion.
+          </p>
+        </DialogContent>
+      </Dialog>
       {searching && (
-        <MessageSearch thread={thread} close={() => setSearching(false)} />
+        <MessageSearch
+          me={me.id}
+          thread={thread}
+          close={() => setSearching(false)}
+        />
       )}
       {picker && (
         <div className="stickers">
@@ -1156,6 +1300,25 @@ function Chat({
           void send(draft)
         }}
       >
+        <button
+          type="button"
+          aria-label="Attach file"
+          title="Attach encrypted file (2 MB)"
+          onClick={() => file.current?.click()}
+        >
+          <Paperclip />
+        </button>
+        <input
+          aria-label="Attachment file"
+          type="file"
+          hidden
+          ref={file}
+          onChange={(e) => {
+            const selected = e.target.files?.[0]
+            if (selected) send(selected.name, false, selected)
+            e.target.value = ''
+          }}
+        />
         <button
           type="button"
           aria-label="FuZion stickers"

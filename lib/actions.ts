@@ -1,11 +1,18 @@
+import { deviceKey, validPacket, publish } from './events'
 import { db } from './db'
-import { topics, emojis, stickers, type Reaction } from './social'
+import { topics, emojis, type Reaction } from './social'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { randomUUID } from 'crypto'
 
 const input = z.object({
   op: z.string(),
+  key: deviceKey.optional(),
+  attachment: z
+    .string()
+    .max(2800000)
+    .regex(/^[A-Za-z0-9+/]+=*$/)
+    .optional(),
   topic: z.enum(topics).optional(),
   clientId: z.string().uuid().optional(),
   duration: z.union([z.literal(1), z.literal(4), z.literal(12)]).optional(),
@@ -23,9 +30,9 @@ const input = z.object({
   community: z.string().uuid().optional(),
   call: z.string().uuid().optional(),
   video: z.boolean().optional(),
-  text: z.string().trim().max(2000).optional(),
+  text: z.string().trim().max(130000).optional(),
   sticker: z.boolean().optional(),
-  sdp: z.string().startsWith('v=0').max(64000).optional(),
+  sdp: z.string().startsWith('fz1:').max(180000).optional(),
   before: z.number().int().positive().optional(),
 })
 const person = { id: true, name: true, imageUrl: true } as const
@@ -41,12 +48,27 @@ export async function runAction(
   me: string,
   data: unknown,
   resolveUsername: (name: string) => Promise<string | null>,
+  author?: { id: string; name: string; imageUrl: string },
 ) {
   const parsed = input.safeParse(data)
   if (!parsed.success) return fail('Check your details and try again.')
-  const { op, peer, community, call, text, video, sdp, sticker, before } =
-    parsed.data
+  const { op, peer, community, call, text, video, sdp, before } = parsed.data
+  if ((peer && community) || (op !== 'send' && text && text.length > 2000))
+    return fail()
   const now = new Date()
+  if (op === 'register' && parsed.data.key) {
+    const key = parsed.data.key
+    const row = await db.device.upsert({
+      where: { key },
+      create: { key, profileId: me },
+      update: {},
+    })
+    return row.profileId === me ? ok() : fail()
+  }
+  if (op === 'presence') {
+    await db.profile.update({ where: { id: me }, data: { seenAt: now } })
+    return ok()
+  }
   const { duration, messageId, emoji, remove, firstId } = parsed.data
   if (
     op === 'activity' &&
@@ -169,6 +191,11 @@ export async function runAction(
       return ok()
     }
     if (op === 'answer' && sdp) {
+      const session = await db.call.findFirst({
+        where: { ...where, callee: me },
+      })
+      if (!session || !(await validPacket(me, sdp, session.caller)))
+        return fail('Cannot verify call devices.')
       const saved = await db.call.updateMany({
         where: { ...where, callee: me, answer: null },
         data: { answer: sdp, offer: '', expires: new Date(Date.now() + 60000) },
@@ -194,6 +221,8 @@ export async function runAction(
     return ok()
   }
   if (op === 'dial' && peer && sdp) {
+    if (!(await validPacket(me, sdp, peer)))
+      return fail('Cannot verify call devices.')
     if (!(await db.friendship.findFirst({ where: { id, accepted: true } })))
       return fail()
     await db.call.deleteMany({
@@ -226,30 +255,87 @@ export async function runAction(
       : await db.friendship.findFirst({ where: { id, accepted: true } })
     if (!allowed) return fail('Conversation unavailable.')
   }
+  if (op === 'devices' && target)
+    return ok(
+      await db.device.findMany({
+        where: community
+          ? { profile: { members: { some: { serverId: community } } } }
+          : { profileId: { in: [me, peer!] } },
+      }),
+    )
+  if (op === 'typing' && target) {
+    await publish(community || id, {
+      event: 'typing',
+      author: me,
+      name: author?.name,
+      active: !remove,
+    })
+    return ok()
+  }
+  if (op === 'download' && target && messageId) {
+    const row = await db.message.findFirst({
+      where: { ...target, id: messageId },
+      select: { attachment: true },
+    })
+    return row?.attachment ? ok(row) : fail('File is no longer available.')
+  }
+  if (op === 'delete' && target && messageId) {
+    const deleted = await db.message.updateMany({
+      where: { ...target, id: messageId, authorId: me },
+      data: { text: '', attachment: null, sticker: false },
+    })
+    if (!deleted.count) return fail('You can only delete your own messages.')
+    await publish(community || id, { event: 'delete', id: messageId }).catch(
+      () => {},
+    )
+    return ok()
+  }
   if (op === 'send' && target && text) {
-    if (sticker && !stickers.some((s) => s === text)) return fail()
-    const { clientId } = parsed.data
-    const create = { ...target, authorId: me, text, sticker, clientId }
-    const row = clientId
-      ? await db.message.upsert({
-          where: { authorId_clientId: { authorId: me, clientId } },
-          create,
-          update: { clientId },
-        })
-      : await db.message.create({ data: create })
+    const { clientId, attachment } = parsed.data
+    if (!clientId || !(await validPacket(me, text, peer, community)))
+      return fail('Device list changed. Retry with the latest app.')
+    const create = {
+      ...target,
+      authorId: me,
+      text,
+      sticker: false,
+      clientId,
+      attachment,
+    }
+    const row = await db.message.upsert({
+      where: { authorId_clientId: { authorId: me, clientId } },
+      create,
+      update: { clientId },
+      select: {
+        id: true,
+        createdAt: true,
+        text: true,
+        clientId: true,
+        sticker: true,
+        friendshipId: true,
+        communityId: true,
+      },
+    })
     if (
       row.communityId !== (community ?? null) ||
       row.friendshipId !==
         ('friendshipId' in target ? target.friendshipId : null)
     )
       return fail()
-    return ok({
+    const message = {
       id: row.id,
       createdAt: row.createdAt,
       clientId: row.clientId,
       text: row.text,
       sticker: row.sticker,
-    })
+    }
+    await publish(
+      community || id,
+      author
+        ? { event: 'message', message: { ...message, author } }
+        : { event: 'refresh' },
+    ).catch(() => {})
+    return ok(message)
   }
   if (op === 'react' && target && messageId && emoji) {
     if (
@@ -321,7 +407,12 @@ export async function runAction(
           )
       : Promise.resolve([])
   if (op === 'history') return ok(await read())
-  const details = { ...person, activity: true, activityUntil: true } as const
+  const details = {
+    ...person,
+    seenAt: true,
+    activity: true,
+    activityUntil: true,
+  } as const
   const page = read()
   // On entry, use the page boundary. Later polls also include older messages
   // the reader has loaded, without walking through every unreacted message.
@@ -387,6 +478,9 @@ export async function runAction(
       : { activity: null, activityUntil: null }
   }
   function preview(m?: { text: string; sticker: boolean; authorId: string }) {
+    if (m?.text === '') return 'Message deleted'
+    if (m?.text.startsWith('fz1:'))
+      return (m.authorId === me ? 'You · ' : '') + 'Encrypted message'
     return m
       ? (m.authorId === me ? 'You · ' : '') +
           (m.sticker ? 'Sticker · ' : '') +
@@ -406,6 +500,15 @@ export async function runAction(
   }
   return ok({
     ...activity(profile),
+    removed:
+      target && firstId
+        ? (
+            await db.message.findMany({
+              where: { ...target, text: '', id: { gte: firstId } },
+              select: { id: true },
+            })
+          ).map((m) => m.id)
+        : [],
     reactions: Array.from(reactions.values()),
     messages,
     ring,
@@ -413,6 +516,7 @@ export async function runAction(
       .filter((e) => e.accepted)
       .map((e) => ({
         ...identity(e.senderId === me ? e.receiver : e.sender),
+        seenAt: (e.senderId === me ? e.receiver : e.sender).seenAt,
         ...activity(e.senderId === me ? e.receiver : e.sender),
         preview: preview(e.messages[0]),
         latest: e.messages[0]?.id,

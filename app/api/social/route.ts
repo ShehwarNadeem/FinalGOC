@@ -17,6 +17,7 @@ async function resolveUsername(name: string) {
 const updateInput = z.object({
   peer: z.string().uuid().optional(),
   community: z.string().uuid().optional(),
+  initial: z.boolean().optional(),
   after: z.number().int().nonnegative(),
 })
 export async function POST(req: Request) {
@@ -46,25 +47,31 @@ export async function POST(req: Request) {
             },
           }
       return NextResponse.json(
-        await db.message.findMany({
-          where: { ...scope, id: { gt: after } },
-          orderBy: { id: 'asc' },
-          take: 50,
-          select: {
-            id: true,
-            clientId: true,
-            text: true,
-            sticker: true,
-            createdAt: true,
-            author: { select: { name: true, id: true, imageUrl: true } },
-          },
-        }),
+        await db.message
+          .findMany({
+            where: { ...scope, id: { gt: after } },
+            orderBy: { id: args.data.initial ? 'desc' : 'asc' },
+            take: 50,
+            select: {
+              id: true,
+              clientId: true,
+              text: true,
+              sticker: true,
+              createdAt: true,
+              author: { select: { name: true, id: true, imageUrl: true } },
+            },
+          })
+          .then((rows) => (args.data.initial ? rows.reverse() : rows)),
       )
     }
     const me = await currentProfile()
     if (!me)
       return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
-    return await runAction(me.id, body, resolveUsername)
+    return await runAction(me.id, body, resolveUsername, {
+      id: me.id,
+      name: me.name,
+      imageUrl: me.imageUrl,
+    })
   } catch (error) {
     console.error(
       'Social request failed',

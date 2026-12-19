@@ -52,67 +52,146 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
   vertical-align: middle;
 }
 .accountShell {
-  width: min(96vw, 940px);
-  max-width: 940px;
-  max-height: 94dvh;
-  overflow: auto;
+  width: min(96vw, 1000px);
+  max-width: none;
+  height: min(92dvh, 780px);
+  overflow: hidden;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  border: 1px solid #b2acff42;
-  background:
-    radial-gradient(ellipse at top left, #43338b60, transparent 60%), #101222f7;
-  border-radius: 24px;
-  color: white;
-  backdrop-filter: blur(30px);
-  padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--haze) 16%, transparent);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: clamp(12px, 2vw, 24px);
+  gap: 12px;
 }
 .accountShell header {
   justify-content: space-between;
-  padding-inline: 6px;
+  min-width: 0;
+}
+.accountShell header > div {
+  min-width: 0;
 }
 .accountShell h2,
 .installGuide h2 {
-  font: 700 22px var(--display);
+  font: 700 21px var(--display);
 }
 .accountShell header p {
-  color: #bfb5ff;
-  font-size: 14px;
+  font-size: 13px;
+  color: var(--sub);
   overflow-wrap: anywhere;
 }
 .accountShell header button {
-  color: #ffacbc;
-  border: 1px solid #ffacbc40;
-  padding: 9px 14px;
-  border-radius: 12px;
-  font-size: 14px;
+  padding: 8px 12px;
+  font-size: 13px;
   flex: none;
+  color: var(--ink);
+  border: 1px solid var(--sub);
+  border-radius: 9px;
 }
 .accountShell header button:hover {
-  background: #ffacbc18;
+  background: var(--sky);
 }
-.accountShell .cl-rootBox,
-.accountShell .gatewayCard {
-  width: 100%;
+.profileFrame {
+  min-height: 0;
   min-width: 0;
-  max-width: 100%;
-  max-height: 68dvh;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--panel);
+  border-radius: 12px;
+  scrollbar-width: thin;
 }
-.accountShell .gatewayCard {
-  background: #111427;
-  border: 1px solid #ffffff19;
-  box-shadow: none;
-  border-radius: 18px;
+.profileFrame
+  :is(
+    .cl-rootBox,
+    .cl-card,
+    .gatewayCard,
+    .cl-cardBox,
+    .cl-scrollBox,
+    .cl-pageScrollBox,
+    .cl-page,
+    .cl-profileSection,
+    .cl-profileSectionContent,
+    .cl-profileSectionItem,
+    .cl-profileSectionItemList,
+    .cl-profileSectionItemListItem
+  ) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
-.accountShell .fzAccountNav {
-  background: linear-gradient(155deg, #252643, #16182c);
+.profileFrame
+  :is(
+    .cl-rootBox,
+    .cl-card,
+    .gatewayCard,
+    .cl-cardBox,
+    .cl-scrollBox,
+    .cl-pageScrollBox,
+    .cl-page
+  ) {
+  width: 100% !important;
+  margin: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  box-shadow: none !important;
+  background: var(--panel) !important;
+  overflow: visible !important;
 }
-.accountShell .fzAccountTab,
-.accountShell .fzAccountLink {
-  color: #d1c7ff;
+.profileFrame .fzAccountNav {
+  background: var(--sky) !important;
+  flex: 0 0 min(22%, 210px) !important;
+  min-width: 0 !important;
+  padding: 18px 10px !important;
 }
-.accountShell .fzAccountPage {
-  background: #101222;
+.profileFrame .fzAccountPage {
+  flex: 1 1 0% !important;
+  padding: clamp(14px, 2vw, 32px) !important;
+}
+.profileFrame .fzAccountTab,
+.profileFrame .fzAccountLink {
+  color: var(--tint) !important;
+}
+.profileFrame .cl-profileSectionItem * {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 750px) {
+  .accountShell {
+    height: 96dvh;
+    padding: 12px;
+    gap: 9px;
+  }
+  .profileFrame .gatewayCard {
+    flex-direction: column !important;
+  }
+  .profileFrame .fzAccountNav {
+    width: 100% !important;
+    flex: auto !important;
+    padding: 8px !important;
+  }
+  .profileFrame .fzAccountPage {
+    flex: auto !important;
+    padding: 10px !important;
+  }
+  .profileFrame :is(.cl-profileSection, .cl-profileSectionItem) {
+    flex-wrap: wrap;
+    gap: 10px !important;
+  }
+  .profileFrame .cl-profileSectionContent {
+    width: 100%;
+  }
+}
+@media (max-height: 440px) {
+  .accountShell {
+    overflow-y: auto;
+  }
+  .profileFrame {
+    min-height: 260px;
+  }
 }
 .accountShell .fzAccountHeading,
 .gateway .fzAccountHeading {
@@ -123,7 +202,7 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
 .fz .settingPages {
   border-radius: 14px;
   border: 1px solid #ffffff1a;
-  background: #05092150;
+  background: var(--sky);
   padding: 4px;
   gap: 3px;
   width: fit-content;
@@ -134,12 +213,12 @@ div:has(> a[href*='clerk.com?utm_source=clerk']) {
   font-size: 13px;
   padding: 8px 14px;
   border-radius: 10px;
-  color: #cdcfe5;
+  color: var(--sub);
   font-weight: 600;
 }
 .settingPages [aria-pressed='true'],
 .fz .settingPages [aria-pressed='true'] {
-  background: linear-gradient(120deg, #7453ef, #5337c9);
+  background: linear-gradient(120deg, var(--flare), var(--accent));
   color: white;
   box-shadow: inset 0 1px #ffffff38;
 }

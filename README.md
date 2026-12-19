@@ -101,6 +101,27 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000) and sign in to add a friend.
 
+## Chat privacy and delivery
+
+Open FuZion on each browser to register a public key. The private key stays
+in IndexedDB. New messages, stickers and attachments (up to 2 MiB) are
+encrypted for the devices registered when sending. A new browser cannot read
+older encrypted history, and clearing site data loses access. There is no key
+recovery or forward secrecy. Existing plaintext messages remain marked as legacy.
+Community members joining later can read only legacy history and new messages.
+
+Compare the lock button's device code through a separate trusted channel,
+especially after a device or group membership change. Key distribution relies
+on the FuZion directory. This implementation has not been independently audited.
+FuZion still processes participants, reactions, presence, typing, timing and
+file sizes. AI chat is separate and sends prompts to the configured provider.
+
+An active chat uses a PostgreSQL notification stream and falls back to polling.
+Set `FUZION_DATABASE_URL_UNPOOLED` to the direct PostgreSQL URL for live events.
+Each active stream uses one connection. Keep the database connection limit in mind.
+Deleting a message removes its stored content and attachment. Recipients may
+have already saved copies.
+
 ## Calls
 
 Keep FuZion open on both devices. Use HTTPS outside localhost. Calls use
@@ -108,6 +129,10 @@ peer-to-peer WebRTC with Google STUN for address discovery. To support
 networks that block direct connections, configure `TURN_URL`, `TURN_USERNAME`
 and `TURN_CREDENTIAL` for a relay. Use credentials intended for client use.
 Screen sharing replaces the outgoing camera feed until you switch back.
+Call settings include resolution and frame rate, microphone and camera
+selection, and speaker selection on supported browsers. WebRTC encrypts
+peer media. FuZion encrypts call setup descriptions for the registered
+devices. Compare the code in call settings to verify the active connection.
 
 ## Project structure
 

@@ -1,0 +1,264 @@
+.playlistRow,
+.messageMeta,
+.calltitle small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.playlistRow {
+  justify-content: space-between;
+}
+.playlistRow button:first-child {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.setup form {
+  margin-top: 12px;
+}
+.workspace .feed .messageMeta {
+  color: var(--sub);
+  align-self: inherit;
+  flex-wrap: wrap;
+}
+.workspace .messageMeta small {
+  font-size: 10px;
+  opacity: 0.78;
+}
+.workspace .messageMeta button {
+  font-size: 11px;
+  color: var(--sub);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.workspace .messageMeta button:hover {
+  color: #f8788c;
+}
+.workspace .messageMeta button svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.workspace .downloadFile {
+  background: var(--shine);
+  border: var(--rule);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.workspace .removed,
+.historyState {
+  color: var(--sub);
+  font-style: italic;
+  font-size: 12px;
+}
+.workspace .typingBubble p {
+  display: flex;
+  gap: 5px;
+  width: 68px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+}
+.typingBubble i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+.availableNow {
+  position: relative;
+}
+.availableNow:after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  background: #30d59c;
+  border: 2px solid var(--panel);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.fz .liveCall {
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 30%, #39477960, transparent 70%), #090e1b;
+}
+.fz .liveCall video:not(.self) {
+  position: absolute;
+  inset: 0;
+  max-width: 100vw;
+  z-index: -1;
+}
+.fz .liveCall .calltitle {
+  top: max(16px, env(safe-area-inset-top));
+  left: 16px;
+  padding: 12px 18px;
+  border: 1px solid #ffffff21;
+  border-radius: 16px;
+  background: #0b1224cc;
+  overflow-wrap: anywhere;
+}
+.liveCall small,
+.speakerCard > span:last-child {
+  color: #ced7ed;
+}
+.liveCall .calltitle small {
+  margin-top: 4px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.liveCall small svg {
+  width: 14px;
+  height: 14px;
+  color: #72eacb;
+}
+.liveCall .speakerCard {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 80vw;
+}
+.fz .speakerCard .portrait {
+  height: clamp(84px, 17vmin, 155px);
+  width: clamp(84px, 17vmin, 155px);
+  font-size: 34px;
+  border-radius: 50%;
+  margin-bottom: 20px;
+  box-shadow:
+    0 0 0 9px #97bfff11,
+    0 0 0 24px #97bfff0a,
+    0 14px 85px #604ff449;
+}
+.speakerCard .portrait img {
+  width: 100%;
+}
+.liveCall .speakerCard h2 {
+  font-size: clamp(19px, 4vmin, 34px);
+  overflow-wrap: anywhere;
+}
+.fz .liveCall video.self {
+  top: 16px;
+  right: 16px;
+  width: clamp(75px, 20vw, 265px);
+  border-radius: 12px;
+  box-shadow: 0 6px 36px #0005;
+}
+.fz .liveCall .tools {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  max-width: 96vw;
+  width: max-content;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 10px;
+  border: 1px solid #ffffff26;
+  border-radius: 20px;
+  background: #121a31ed;
+}
+.fz .liveCall button[aria-pressed='true'] {
+  background: #6453de;
+}
+.deviceSheet {
+  position: absolute;
+  bottom: 105px;
+  right: 20px;
+  width: min(350px, 93vw);
+  max-height: calc(100dvh - 135px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: #11192bf7;
+  color: white;
+  border: 1px solid #ffffff2b;
+  border-radius: 17px;
+  box-shadow: 0 14px 60px #0006;
+  z-index: 2;
+}
+.deviceSheet h3 {
+  font: 600 18px var(--display);
+}
+.deviceSheet label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  min-width: 0;
+}
+.deviceSheet select {
+  width: 100%;
+  min-width: 0;
+  background: #242e4b;
+  border: 1px solid #ffffff28;
+  border-radius: 8px;
+  padding: 8px;
+}
+.deviceSheet code {
+  display: block;
+  margin-top: 6px;
+  color: #91f6dc;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .fz .liveCall .tools {
+    gap: 4px;
+    padding: 6px;
+  }
+  .fz .liveCall .tools button {
+    padding: 10px;
+  }
+  .liveCall .deviceSheet {
+    right: 3vw;
+  }
+  .workspace .stage .bar {
+    padding-inline: 5px;
+    gap: 2px;
+  }
+  .workspace .stage .bar button,
+  .workspace .stage .compose button {
+    padding: 7px;
+  }
+  .workspace .stage .bar strong {
+    min-width: 0;
+  }
+  .workspace .stage .compose {
+    gap: 3px;
+  }
+}
+@media (max-width: 380px) {
+  .workspace .stage .bar button {
+    padding: 5px;
+  }
+  .workspace .stage .bar .portrait {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .typingBubble i {
+    animation: typing 0.9s ease-in-out infinite;
+  }
+  .typingBubble i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .typingBubble i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      opacity: 0.48;
+      transform: translateY(2px);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+  .liveCall .speakerCard,
+  .deviceSheet {
+    animation: studioIn 0.25s ease-out;
+  }
+}

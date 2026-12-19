@@ -1,0 +1,212 @@
+import { encode, decode, bytes, seal, unseal } from './envelope'
+import nacl from 'tweetnacl'
+import { api, ChatMessage, Thread } from './social'
+
+type Pair = ReturnType<typeof nacl.box.keyPair>
+type Device = { key: string; profileId: string }
+const identities = new Map<string, Promise<Pair>>()
+function identity(id: string) {
+  const found = identities.get(id)
+  if (found) return found
+  const task = new Promise<Pair>((resolve, reject) => {
+    const req = indexedDB.open('fuzion-device-v1', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('keys')
+    req.onerror = () => reject(Error('Device storage unavailable.'))
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction('keys', 'readwrite')
+      const keys = tx.objectStore('keys')
+      const read = keys.get(id)
+      let pair: Pair
+      read.onsuccess = () => {
+        pair = read.result
+          ? nacl.box.keyPair.fromSecretKey(read.result)
+          : nacl.box.keyPair()
+        if (!read.result) keys.add(pair.secretKey, id)
+      }
+      tx.oncomplete = () => {
+        db.close()
+        resolve(pair)
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(Error('Could not save device key.'))
+      }
+    }
+  })
+  identities.set(id, task)
+  return task
+}
+const registrations = new Map<string, Promise<void>>()
+export function register(id: string) {
+  const task =
+    registrations.get(id) ??
+    identity(id)
+      .then((pair) => api('register', { key: encode(pair.publicKey) }))
+      .catch((e) => {
+        registrations.delete(id)
+        throw e
+      })
+  registrations.set(id, task)
+  return task
+}
+const directory = new Map<string, { until: number; value: Promise<Device[]> }>()
+function scope(me: string, t: Thread) {
+  return t.community ? 'room:' + t.id : 'dm:' + [me, t.id].sort().join(':')
+}
+export async function deviceList(me: string, t: Thread, force = false) {
+  const id = me + '|' + scope(me, t)
+  const saved = directory.get(id)
+  if (!force && saved && saved.until > Date.now()) return saved.value
+  const value = register(me).then(() =>
+    api<Device[]>(
+      'devices',
+      t.community ? { community: t.id } : { peer: t.id },
+    ),
+  )
+  directory.set(id, { until: Date.now() + 30000, value })
+  try {
+    return await value
+  } catch (e) {
+    directory.delete(id)
+    throw e
+  }
+}
+export async function encrypt(
+  me: string,
+  thread: Thread,
+  context: string,
+  body: unknown,
+  refresh = false,
+) {
+  const devices = await deviceList(me, thread, refresh)
+  if (!thread.community && !devices.some((d) => d.profileId === thread.id)) {
+    directory.delete(me + '|' + scope(me, thread))
+    throw Error(
+      'Your friend must open the updated app first. Retry after they sign in.',
+    )
+  }
+  const pair = await identity(me)
+  if (!devices.some((d) => d.key === encode(pair.publicKey)))
+    throw Error('Device key missing. Reload FuZion.')
+  return seal(
+    pair,
+    devices.map((d) => d.key),
+    { author: me, scope: scope(me, thread), context, body },
+  )
+}
+export async function decrypt(
+  me: string,
+  t: Thread,
+  author: string,
+  context: string,
+  text: string,
+) {
+  if (!text.startsWith('fz1:')) throw Error('Unencrypted payload.')
+  const sender = JSON.parse(text.slice(4)).s
+  const belongs = (d: Device) => d.profileId === author && d.key === sender
+  const devices = await deviceList(me, t)
+  if (!devices.some(belongs) && !(await deviceList(me, t, true)).some(belongs))
+    throw Error('Unrecognized device.')
+  const payload = unseal(await identity(me), text)
+  if (
+    payload.context !== context ||
+    payload.author !== author ||
+    payload.scope !== scope(me, t)
+  )
+    throw Error('Wrong conversation.')
+  return payload.body
+}
+export async function readable(
+  me: string,
+  t: Thread,
+  m: ChatMessage,
+): Promise<ChatMessage> {
+  if (!m.text.startsWith('fz1:')) return m
+  try {
+    const body = await decrypt(
+      me,
+      t,
+      m.author.id,
+      'message:' + m.clientId,
+      m.text,
+    )
+    if (
+      typeof body.text !== 'string' ||
+      body.text.length > 2000 ||
+      (body.file &&
+        (typeof body.file.name !== 'string' ||
+          typeof body.file.secret !== 'string' ||
+          typeof body.file.nonce !== 'string' ||
+          !Number.isInteger(body.file.size)))
+    )
+      throw Error()
+    return {
+      ...m,
+      text: body.text,
+      sticker: !!body.sticker,
+      file: body.file,
+      secure: true,
+    }
+  } catch {
+    return {
+      ...m,
+      text: 'Encrypted on another device or unable to verify.',
+      locked: true,
+    }
+  }
+}
+export async function packFile(file: File) {
+  if (file.size > 2 * 1024 * 1024) throw Error('Choose a file up to 2 MB.')
+  const secret = nacl.randomBytes(32),
+    nonce = nacl.randomBytes(24)
+  return {
+    file: {
+      name: file.name,
+      size: file.size,
+      secret: encode(secret),
+      nonce: encode(nonce),
+    },
+    attachment: encode(
+      nacl.secretbox(new Uint8Array(await file.arrayBuffer()), nonce, secret),
+    ),
+  }
+}
+export async function download(t: Thread, m: ChatMessage) {
+  if (!m.file) return
+  const { attachment } = await api<{ attachment: string }>('download', {
+    messageId: m.id,
+    ...(t.community ? { community: t.id } : { peer: t.id }),
+  })
+  const clear = nacl.secretbox.open(
+    decode(attachment),
+    decode(m.file.nonce),
+    decode(m.file.secret),
+  )
+  if (!clear) throw Error('File verification failed.')
+  const a = document.createElement('a')
+  a.download = m.file.name.replace(/[\\/]/g, '_')
+  a.href = URL.createObjectURL(
+    new Blob([clear], { type: 'application/octet-stream' }),
+  )
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+export async function verification(me: string, t: Thread) {
+  const devices = await deviceList(me, t, true)
+  const hash = await crypto.subtle.digest(
+    'SHA-256',
+    bytes(
+      devices
+        .map((d) => d.profileId + ':' + d.key)
+        .sort()
+        .join('|'),
+    ),
+  )
+  return Array.from(new Uint8Array(hash))
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .match(/.{4}/g)
+    ?.join(' ')
+}

@@ -37,12 +37,26 @@ export function SpotifyPanel({ storage }: { storage: string }) {
     [results, list] = useState<Track[]>([])
   const [embed, load] = useState(''),
     [mini, show] = useState(false)
+  const [playlists, saveLists] = useState<{ name: string; link: string }[]>([])
+  const [title, label] = useState('')
   const player = useRef<Player>(),
     token = useRef<Session>(),
     renew = useRef<Promise<Session>>()
   useEffect(() => {
     setUri(callback())
     try {
+      const stored = JSON.parse(
+        localStorage.getItem(storage + 'playlists') || '[]',
+      )
+      if (Array.isArray(stored))
+        saveLists(
+          stored.filter(
+            (v) =>
+              typeof v?.name === 'string' &&
+              typeof v.link === 'string' &&
+              spotifyURL(v.link)?.includes('/playlist/'),
+          ),
+        )
       const saved = sessionStorage.getItem(key)
       if (saved) {
         token.current = JSON.parse(saved)
@@ -190,8 +204,8 @@ export function SpotifyPanel({ storage }: { storage: string }) {
     )
     show(true)
   }
-  async function search() {
-    const url = spotifyURL(input.trim())
+  async function search(value = input) {
+    const url = spotifyURL(value.trim())
     if (!session) {
       if (!url) throw Error('Paste a Spotify track, album or playlist URL.')
       load(url)
@@ -209,6 +223,15 @@ export function SpotifyPanel({ storage }: { storage: string }) {
     const tracks: Track[] = data?.tracks?.items?.filter(Boolean) || []
     list(tracks)
     if (!tracks.length) warn('No tracks found.')
+  }
+  function save(next: typeof playlists) {
+    try {
+      localStorage.setItem(storage + 'playlists', JSON.stringify(next))
+      saveLists(next)
+      warn('')
+    } catch {
+      warn('Playlist storage unavailable.')
+    }
   }
   const current = track?.track_window.current_track
   return (
@@ -288,6 +311,64 @@ export function SpotifyPanel({ storage }: { storage: string }) {
           {session ? 'Search or play' : 'Load player'}
         </button>
       </form>
+      <details className="setup" open>
+        <summary>My playlists · {playlists.length}</summary>
+        {playlists.map((p) => (
+          <div className="playlistRow" key={p.link}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                type(p.link)
+                void run(() => search(p.link))
+              }}
+            >
+              <Play />
+              {p.name}
+            </button>
+            <button
+              aria-label={'Remove ' + p.name}
+              onClick={() => save(playlists.filter((v) => v.link !== p.link))}
+            >
+              <X />
+            </button>
+          </div>
+        ))}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            const url = spotifyURL(String(data.get('playlist')).trim())
+            if (!url?.includes('/playlist/') || !title.trim()) {
+              warn('Enter a name and an open.spotify.com playlist link.')
+              return
+            }
+            const link = url.replace('/embed/', '/')
+            save([
+              { name: title.trim(), link },
+              ...playlists.filter((p) => p.link !== link),
+            ])
+            e.currentTarget.reset()
+            label('')
+          }}
+        >
+          <input
+            aria-label="Playlist name"
+            placeholder="Playlist name"
+            value={title}
+            maxLength={60}
+            required
+            onChange={(e) => label(e.target.value)}
+          />
+          <input
+            aria-label="Playlist URL"
+            name="playlist"
+            type="url"
+            placeholder="https://open.spotify.com/playlist/…"
+            required
+          />
+          <button>Add playlist</button>
+        </form>
+      </details>
       {error && <p role="alert">{error}</p>}
       {(session || embed) && (
         <button onClick={() => show(!mini)}>
