@@ -133,9 +133,13 @@ on the FuZion directory. This implementation has not been independently audited.
 FuZion still processes participants, reactions, presence, typing, timing and
 file sizes. AI chat is separate and sends prompts to the configured provider.
 
-An active chat uses a PostgreSQL notification stream and falls back to polling.
-Set `FUZION_DATABASE_URL_UNPOOLED` to the direct PostgreSQL URL for live events.
-Each active stream uses one connection. Keep the database connection limit in mind.
+Each signed-in tab with conversations uses one PostgreSQL notification stream
+across direct messages and communities. Set `FUZION_DATABASE_URL_UNPOOLED` to the
+direct PostgreSQL URL for live events. Each stream uses one database connection.
+Polling covers reconnects. The initial inbox is rendered on the server. FuZion
+preloads the two most recent or pinned chats unless the browser requests data
+savings. Recent message pages stay in memory in their original wire format.
+Keep the deployment region in `vercel.json` close to the database.
 Deleting a message removes its stored content and attachment. Recipients may
 have already saved copies.
 

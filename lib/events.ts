@@ -8,19 +8,22 @@ const packet = z.object({
   c: z.string().min(24),
   k: z.record(deviceKey, z.string().length(152)),
 })
+export function parsePacket(value: string) {
+  if (!value.startsWith('fz1:')) return null
+  try {
+    return packet.parse(JSON.parse(value.slice(4)))
+  } catch {
+    return null
+  }
+}
 export async function validPacket(
   me: string,
   value: string,
   peer?: string,
   community?: string,
 ) {
-  if (!value.startsWith('fz1:') || (!peer && !community)) return false
-  let envelope: z.infer<typeof packet>
-  try {
-    envelope = packet.parse(JSON.parse(value.slice(4)))
-  } catch {
-    return false
-  }
+  const envelope = parsePacket(value)
+  if (!envelope || (!peer && !community)) return false
   const devices = await db.device.findMany({
     where: community
       ? { profile: { members: { some: { serverId: community } } } }

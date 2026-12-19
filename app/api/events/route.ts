@@ -1,34 +1,55 @@
 import { Client } from 'pg'
 import { channel } from '@/lib/events'
-import { currentProfile } from '@/lib/current-profile'
-import { db } from '@/lib/db'
-import { z } from 'zod'
+import { auth } from '@clerk/nextjs'
 
 export const dynamic = 'force-dynamic'
 export const preferredRegion = 'sin1'
 export const maxDuration = 60
-export async function GET(req: Request) {
-  const me = await currentProfile()
-  if (!me) return new Response(null, { status: 401 })
-  const p = new URL(req.url).searchParams
-  const community = p.get('community'),
-    peer = p.get('peer')
-  if (
-    !!community === !!peer ||
-    !z
-      .string()
-      .uuid()
-      .safeParse(community || peer).success
+
+// A single stream follows this account's authorized threads. Never accept
+// LISTEN channel names or recipient IDs from the browser.
+async function subscriptions(
+  client: Client,
+  userId: string,
+  params: URLSearchParams,
+) {
+  const { rows } = await client.query<{
+    id: string
+    topic: string
+    room: boolean
+  }>(
+    `
+    WITH me AS (SELECT id FROM "Profile" WHERE "userId"=$1)
+    SELECT CASE WHEN f."senderId"=me.id THEN f."receiverId" ELSE f."senderId" END AS id,
+      f.id AS topic,false AS room FROM "Friendship" f,me
+      WHERE f.accepted AND (f."senderId"=me.id OR f."receiverId"=me.id)
+    UNION ALL
+    SELECT "serverId","serverId",true FROM "Member" m JOIN me ON me.id=m."profileId"
+  `,
+    [userId],
   )
-    return new Response(null, { status: 400 })
-  const id = community || [me.id, peer].sort().join(':')
-  const allowed = community
-    ? await db.member.findFirst({ where: { serverId: id, profileId: me.id } })
-    : await db.friendship.findFirst({ where: { id, accepted: true } })
-  if (!allowed) return new Response(null, { status: 403 })
+  const topics = new Map<string, string>()
+  const legacy = params.has('peer') || params.has('community')
+  for (const r of rows) {
+    if (legacy && params.get(r.room ? 'community' : 'peer') !== r.id) continue
+    topics.set(channel(r.topic), r.id)
+  }
+  return topics
+}
+
+export async function GET(req: Request) {
+  const { userId } = auth()
+  if (!userId) return new Response(null, { status: 401 })
+  const params = new URL(req.url).searchParams
   const connectionString = process.env.FUZION_DATABASE_URL_UNPOOLED
   if (!connectionString) return new Response(null, { status: 503 })
-  const client = new Client({ connectionString, connectionTimeoutMillis: 5000 })
+  const direct = new URL(connectionString)
+  if (direct.searchParams.get('sslmode') === 'require')
+    direct.searchParams.set('sslmode', 'verify-full')
+  const client = new Client({
+    connectionString: direct.toString(),
+    connectionTimeoutMillis: 5000,
+  })
   let stop = () => {}
   const stream = new ReadableStream({
     async start(controller) {
@@ -57,12 +78,28 @@ export async function GET(req: Request) {
       try {
         await client.connect()
         if (closed) return
+        const topics = await subscriptions(client, userId, params)
+        if (closed) return
         client.on('notification', (event) => {
-          if (event.payload) write('data: ' + event.payload)
+          const thread = topics.get(event.channel)
+          if (thread && event.payload)
+            write(
+              'data: ' +
+                JSON.stringify({ ...JSON.parse(event.payload), thread }),
+            )
         })
-        await client.query('LISTEN ' + channel(id))
+        if (topics.size)
+          await client.query(
+            Array.from(topics.keys(), (key) => 'LISTEN ' + key).join(';'),
+          )
+        if (closed) return
         write('retry: 400\ndata: {"event":"ready"}')
-      } catch {
+      } catch (error) {
+        if (!closed)
+          console.warn(
+            'Live chat unavailable',
+            (error as { code?: string }).code || 'connection',
+          )
         stop()
       }
     },

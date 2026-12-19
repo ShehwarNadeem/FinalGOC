@@ -3,7 +3,7 @@ import nacl from 'tweetnacl'
 import { api, ChatMessage, Thread } from './social'
 
 type Pair = ReturnType<typeof nacl.box.keyPair>
-type Device = { key: string; profileId: string }
+export type Device = { key: string; profileId: string }
 const identities = new Map<string, Promise<Pair>>()
 function identity(id: string) {
   const found = identities.get(id)
@@ -54,22 +54,35 @@ const directory = new Map<string, { until: number; value: Promise<Device[]> }>()
 function scope(me: string, t: Thread) {
   return t.community ? 'room:' + t.id : 'dm:' + [me, t.id].sort().join(':')
 }
+// The first page already contains the authorized public keys. Reading
+// history must not wait for the separate registration of a new device.
+export function primeDevices(me: string, t: Thread, devices: Device[]) {
+  directory.set(me + '|' + scope(me, t), {
+    until: Date.now() + 30000,
+    value: Promise.resolve(devices),
+  })
+}
+
+const fetching = new Map<string, Promise<Device[]>>()
 export async function deviceList(me: string, t: Thread, force = false) {
   const id = me + '|' + scope(me, t)
   const saved = directory.get(id)
   if (!force && saved && saved.until > Date.now()) return saved.value
+  const pending = fetching.get(id)
+  if (pending) return pending
   const value = register(me).then(() =>
     api<Device[]>(
       'devices',
       t.community ? { community: t.id } : { peer: t.id },
     ),
   )
-  directory.set(id, { until: Date.now() + 30000, value })
+  fetching.set(id, value)
   try {
-    return await value
-  } catch (e) {
-    directory.delete(id)
-    throw e
+    const devices = await value
+    primeDevices(me, t, devices)
+    return devices
+  } finally {
+    fetching.delete(id)
   }
 }
 export async function encrypt(
@@ -79,14 +92,16 @@ export async function encrypt(
   body: unknown,
   refresh = false,
 ) {
-  const devices = await deviceList(me, thread, refresh)
+  let devices = await deviceList(me, thread, refresh)
+  const pair = await identity(me)
+  if (!devices.some((d) => d.key === encode(pair.publicKey)))
+    devices = await deviceList(me, thread, true)
   if (!thread.community && !devices.some((d) => d.profileId === thread.id)) {
     directory.delete(me + '|' + scope(me, thread))
     throw Error(
       'Your friend must open the updated app first. Retry after they sign in.',
     )
   }
-  const pair = await identity(me)
   if (!devices.some((d) => d.key === encode(pair.publicKey)))
     throw Error('Device key missing. Reload FuZion.')
   return seal(

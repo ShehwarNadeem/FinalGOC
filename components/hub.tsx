@@ -59,7 +59,7 @@ import {
   download,
   verification,
 } from '@/lib/private-chat'
-import { useLiveChat } from './live-chat'
+import { useLiveChat, useInboxStream, warmChat, Stream } from './live-chat'
 import { Spark } from './spark'
 import { ProfileMenu, SessionTimer } from './workspace'
 import { Discovery } from './discovery'
@@ -87,10 +87,10 @@ const empty: Snapshot = {
   reactions: [],
   ring: null,
 }
-export function Hub({ me }: { me: Person }) {
+export function Hub({ me, initial }: { me: Person; initial?: Snapshot }) {
   const { user } = useUser()
   const handle = user?.username ? '@' + user.username : me.id
-  const [data, setData] = useState(empty),
+  const [data, setData] = useState(initial || empty),
     [thread, select] = useState<Thread | null>(null),
     [groups, tab] = useState(false),
     [panel, open] = useState<Panel | null>(null)
@@ -100,7 +100,7 @@ export function Hub({ me }: { me: Person }) {
     [busy, wait] = useState(false),
     [session, setSession] = useState<Session | null>(null)
   const [offline, disconnect] = useState(false),
-    [loaded, ready] = useState(false)
+    [loaded, ready] = useState(!!initial)
   const [overlay, display] = useState<'activity' | 'jump' | null>(null)
   useEffect(() => {
     void register(me.id).catch(() =>
@@ -221,23 +221,28 @@ export function Hub({ me }: { me: Person }) {
     first = useRef(true),
     pendingRoute = useRef<string>('')
   const active = useRef(thread),
-    cursor = useRef<number>(),
-    seen = useRef(new Map<string, number>())
-  const previous = useRef<Snapshot>()
+    seen = useRef(
+      new Map<string, number>(
+        initial
+          ? [...initial.friends, ...initial.communities].map((t) => [
+              t.id,
+              t.latest || 0,
+            ])
+          : [],
+      ),
+    )
+  const previous = useRef<Snapshot | undefined>(initial)
+  const skipStartupSync = useRef(!!initial)
   const sync = useCallback(async () => {
     if (active.current !== thread) return
     const n = ++seq.current
     try {
       const result = await api<Snapshot>('sync', {
         ...target(thread),
-        after: cursor.current,
+        summary: true,
         firstId: firstId.current,
       })
       if (seq.current !== n) return
-      if (thread && result.messages.length)
-        cursor.current = result.messages.at(-1)?.id
-      if (!firstId.current && result.messages.length)
-        firstId.current = result.messages[0].id
       const prior = previous.current
       previous.current = result
       if (prior && !result.ring) {
@@ -286,7 +291,6 @@ export function Hub({ me }: { me: Person }) {
           setTools(false)
           tab(!!targetThread.community)
           firstId.current = undefined
-          cursor.current = undefined
           active.current = targetThread
           select(targetThread)
           setData({ ...result, messages: [], reactions: [] })
@@ -330,7 +334,11 @@ export function Hub({ me }: { me: Person }) {
       void tick()
     }
     navigator.serviceWorker?.addEventListener('message', navigate)
-    void tick()
+    if (skipStartupSync.current && !thread && !location.search) {
+      first.current = false
+      timer = setTimeout(tick, 3200)
+    } else void tick()
+    skipStartupSync.current = false
     document.addEventListener('visibilitychange', refresh)
     return () => {
       live = false
@@ -356,7 +364,6 @@ export function Hub({ me }: { me: Person }) {
     setDrawer(false)
     if (!t || matchMedia('(max-width:1100px)').matches) setTools(false)
     firstId.current = undefined
-    cursor.current = undefined
     seq.current++
     active.current = t
     select(t)
@@ -447,6 +454,51 @@ export function Hub({ me }: { me: Person }) {
       Number(pins.includes(b.id)) - Number(pins.includes(a.id)) ||
       (b.latest || 0) - (a.latest || 0),
   )
+  const streamTopics = all
+    .map((item) => item.id)
+    .sort()
+    .join(':')
+  const stream = useInboxStream(me.id, streamTopics, (id, message) => {
+    const mine = message.author.id === me.id
+    const prior = previous.current
+    if (!prior) return
+    const item = [...prior.friends, ...prior.communities].find(
+      (t) => t.id === id,
+    )
+    if (!item || (item.latest || 0) >= message.id) return
+    if (!mine && !prior.ring) sound('message')
+    if (active.current?.id === id || mine) seen.current.set(id, message.id)
+    const update = (t: Thread) =>
+      t.id !== id
+        ? t
+        : {
+            ...t,
+            latest: message.id,
+            latestMine: mine,
+            preview: (mine ? 'You · ' : '') + 'Encrypted message',
+          }
+    const next = {
+      ...prior,
+      friends: prior.friends.map(update),
+      communities: prior.communities.map(update),
+    }
+    previous.current = next
+    setData(next)
+  })
+  const warmed = useRef(false)
+  useEffect(() => {
+    if (!loaded || warmed.current || !all.length) return
+    warmed.current = true
+    if (
+      (navigator as Navigator & { connection?: { saveData?: boolean } })
+        .connection?.saveData
+    )
+      return
+    for (const item of all
+      .filter((t) => t.latest && t.id !== active.current?.id)
+      .slice(0, 2))
+      warmChat(me.id, item)
+  }, [loaded, all, me.id])
   const current = all.find((t) => t.id === thread?.id) || thread
   const list = all
     .filter((p) => !!p.community === groups)
@@ -639,6 +691,8 @@ export function Hub({ me }: { me: Person }) {
               <button
                 key={t.id}
                 aria-current={thread?.id === t.id}
+                onPointerDown={() => warmChat(me.id, t)}
+                onFocus={() => warmChat(me.id, t)}
                 className="row"
                 onClick={() => {
                   if (thread?.id !== t.id) pick(t)
@@ -702,7 +756,7 @@ export function Hub({ me }: { me: Person }) {
                 if (active.current === thread) firstId.current = id
               }}
               me={me}
-              messages={data.messages}
+              stream={stream}
               deleted={data.removed}
               sync={sync}
               back={() => pick(null)}
@@ -939,7 +993,7 @@ function Chat({
   onOlder,
   thread,
   me,
-  messages,
+  stream,
   deleted,
   sync,
   back,
@@ -953,7 +1007,7 @@ function Chat({
   onOlder: (id: number) => void
   thread: Thread
   me: Person
-  messages: ChatMessage[]
+  stream: Stream
   deleted?: number[]
   sync: () => Promise<void>
   back: () => void
@@ -1000,7 +1054,7 @@ function Chat({
   const [log, setLog] = useState<ChatMessage[]>([]),
     [more, setMore] = useState(true)
   const { typing, indicate, receive, removed, erase, loading, failed } =
-    useLiveChat(me.id, thread, merge)
+    useLiveChat(me.id, thread, merge, stream)
   const [safety, verify] = useState('')
   const [confirm, ask] = useState<number>()
   const file = useRef<HTMLInputElement>(null)
@@ -1015,8 +1069,8 @@ function Chat({
       notify('Could not delete message.')
     }
   }
-  function type(value: string) {
-    indicate(!!value.trim())
+  function type(value: string, sending = false) {
+    if (!sending) indicate(!!value.trim())
     setDraft(value)
     try {
       if (value) sessionStorage.setItem(draftKey, value)
@@ -1029,8 +1083,8 @@ function Chat({
   const area = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   useEffect(() => {
-    if (messages.length) receive(messages)
-  }, [messages, receive])
+    if (log.length) onOlder(log[0].id)
+  }, [log, onOlder])
   const last = log.at(-1)?.id
   useEffect(() => {
     if (pinned.current && area.current)
@@ -1064,7 +1118,7 @@ function Chat({
       clientId: crypto.randomUUID(),
       file: attachment,
     }
-    if (!sticker && !attachment) type('')
+    if (!sticker && !attachment) type('', true)
     toggle(false)
     pinned.current = true
     queue((old) => [...old, item])
@@ -1091,7 +1145,7 @@ function Chat({
         text: cipher,
         attachment: packed?.attachment,
       })
-      receive([{ ...row, author: me }])
+      void receive([{ ...row, author: me }])
       sound(sticker ? 'sticker' : 'send')
     } catch (e) {
       if (
@@ -1369,7 +1423,6 @@ function Chat({
           placeholder={'Message ' + thread.name}
           aria-label="Message"
           maxLength={2000}
-
           value={draft}
           onChange={(e) => type(e.target.value)}
         />

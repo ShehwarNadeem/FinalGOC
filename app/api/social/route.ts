@@ -1,8 +1,8 @@
 import { auth, clerkClient } from '@clerk/nextjs'
-import { db } from '@/lib/db'
+import { readChat, submitChat } from '@/lib/chat-server'
 import { z } from 'zod'
 import { currentProfile } from '@/lib/current-profile'
-import { runAction } from '@/lib/actions'
+import { input, runAction } from '@/lib/actions'
 import { NextResponse } from 'next/server'
 // Keep message writes and membership checks near the Singapore database.
 export const preferredRegion = 'sin1'
@@ -18,7 +18,8 @@ const updateInput = z.object({
   peer: z.string().uuid().optional(),
   community: z.string().uuid().optional(),
   initial: z.boolean().optional(),
-  after: z.number().int().nonnegative(),
+  directory: z.boolean().optional(),
+  after: z.number().int().nonnegative().max(2147483647),
 })
 export async function POST(req: Request) {
   if (!req.headers.get('content-type')?.startsWith('application/json'))
@@ -32,37 +33,41 @@ export async function POST(req: Request) {
       if (!args.success || !!args.data.community === !!args.data.peer)
         return new NextResponse(null, { status: 400 })
       const { peer, community, after } = args.data
-      const scope = community
-        ? {
-            communityId: community,
-            community: { members: { some: { profile: { userId } } } },
-          }
-        : {
-            friendship: {
-              accepted: true,
-              OR: [
-                { sender: { userId }, receiverId: peer },
-                { receiver: { userId }, senderId: peer },
-              ],
-            },
-          }
-      return NextResponse.json(
-        await db.message
-          .findMany({
-            where: { ...scope, id: { gt: after } },
-            orderBy: { id: args.data.initial ? 'desc' : 'asc' },
-            take: 50,
-            select: {
-              id: true,
-              clientId: true,
-              text: true,
-              sticker: true,
-              createdAt: true,
-              author: { select: { name: true, id: true, imageUrl: true } },
-            },
-          })
-          .then((rows) => (args.data.initial ? rows.reverse() : rows)),
+      const page = await readChat(
+        userId,
+        peer,
+        community,
+        !!args.data.initial,
+        after,
       )
+      if (!page) return new NextResponse(null, { status: 403 })
+      return NextResponse.json(args.data.directory ? page : page.rows)
+    }
+    if (body?.op === 'send') {
+      const { userId } = auth()
+      if (!userId) return new NextResponse(null, { status: 401 })
+      const parsed = input.safeParse(body)
+      if (!parsed.success)
+        return NextResponse.json(
+          { error: 'Check your message.' },
+          { status: 400 },
+        )
+      const { peer, community, clientId, text, attachment } = parsed.data
+      if (!clientId || !text || !!peer === !!community)
+        return new NextResponse(null, { status: 400 })
+      const message = await submitChat(userId, {
+        peer,
+        community,
+        clientId,
+        text,
+        attachment,
+      })
+      return message
+        ? NextResponse.json(message)
+        : NextResponse.json(
+            { error: 'Device list changed. Retry with the latest app.' },
+            { status: 409 },
+          )
     }
     const me = await currentProfile()
     if (!me)

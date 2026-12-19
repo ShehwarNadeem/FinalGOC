@@ -1,14 +1,96 @@
 'use client'
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { api, Thread, ChatMessage } from '@/lib/social'
-import { deviceList, readable } from '@/lib/private-chat'
+import { Device, primeDevices, readable } from '@/lib/private-chat'
+import { ChatWindows } from '@/lib/chat-window'
 import { target } from './conversation'
 
-const memory = new Map<string, ChatMessage[]>()
+type LiveEvent =
+  | { event: 'message'; thread: string; message: ChatMessage }
+  | { event: 'delete'; thread: string; id: number }
+  | {
+      event: 'typing'
+      thread: string
+      author: string
+      active: boolean
+      name: string
+    }
+  | { event: 'ready' | 'offline' | 'refresh'; thread?: string }
+export type Stream = {
+  connected: boolean
+  listeners: Set<(event: LiveEvent) => void>
+}
+type Page = { rows: ChatMessage[]; devices: Device[] }
+const memory = new ChatWindows()
+const pending = new Map<string, Promise<ChatMessage[]>>()
+
+function page(me: string, t: Thread) {
+  const key = me + ':' + t.id
+  const loading = pending.get(key)
+  if (loading) return loading
+  const task = api<Page>('updates', {
+    ...target(t),
+    directory: true,
+    initial: true,
+    after: 0,
+  })
+    .then(({ rows, devices }) => {
+      primeDevices(me, t, devices)
+      memory.remember(key, rows, true)
+      return rows
+    })
+    .finally(() => pending.delete(key))
+  pending.set(key, task)
+  return task
+}
+export function warmChat(me: string, t: Thread) {
+  if (!memory.read(me + ':' + t.id) && pending.size < 2)
+    void page(me, t).catch(() => {})
+}
+
+// One stream per signed-in tab, kept open across chat switches. Reconnect on
+// membership changes to let the server recompute the allowed channel list.
+export function useInboxStream(
+  me: string,
+  topics: string,
+  onMessage: (id: string, m: ChatMessage) => void,
+) {
+  const [stream] = useState<Stream>(() => ({
+    connected: false,
+    listeners: new Set(),
+  }))
+  const callback = useRef(onMessage)
+  callback.current = onMessage
+  useEffect(() => {
+    if (!topics || typeof EventSource === 'undefined') return
+    const source = new EventSource('/api/events')
+    function emit(event: LiveEvent) {
+      if (event.event === 'ready') stream.connected = true
+      if (event.event === 'offline') stream.connected = false
+      if (event.event === 'message') {
+        const key = me + ':' + event.thread
+        if (memory.read(key)) memory.remember(key, [event.message])
+        callback.current(event.thread, event.message)
+      }
+      if (event.event === 'delete')
+        memory.remove(me + ':' + event.thread, event.id)
+      stream.listeners.forEach((listener) => listener(event))
+    }
+    source.onmessage = (e) => emit(JSON.parse(e.data))
+    source.onerror = () => emit({ event: 'offline' })
+    return () => {
+      stream.connected = false
+      source.close()
+    }
+  }, [me, topics, stream])
+  return stream
+}
+
 export function useLiveChat(
   me: string,
   thread: Thread,
   merge: (rows: ChatMessage[]) => void,
+  stream: Stream,
 ) {
   const [typing, set] = useState<{ name: string; id: string }>()
   const [loading, load] = useState(true)
@@ -16,42 +98,39 @@ export function useLiveChat(
   const [chat] = useState(thread)
   const sent = useRef(0)
   const timeout = useRef<ReturnType<typeof setTimeout>>()
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const processed = useRef(new Map<number, string>())
+  const key = me + ':' + chat.id
   const receive = useCallback(
-    (rows: ChatMessage[]) => {
+    async (rows: ChatMessage[]) => {
       if (!rows.length) return
-      const k = me + ':' + chat.id
-      const recent = new Map((memory.get(k) || []).map((r) => [r.id, r]))
-      for (const m of rows)
-        if (recent.get(m.id)?.text !== '') recent.set(m.id, m)
-      memory.set(
-        k,
-        Array.from(recent.values())
-          .sort((a, b) => a.id - b.id)
-          .slice(-50),
+      memory.remember(key, rows)
+      const fresh = rows.filter((m) => {
+        const previous = processed.current.get(m.id)
+        if (previous === '' || previous === m.text) return false
+        processed.current.set(m.id, m.text)
+        return true
+      })
+      if (!fresh.length) return
+      const readableRows = await Promise.all(
+        fresh.map((m) => readable(me, chat, m)),
       )
-      if (memory.size > 16) memory.delete(memory.keys().next().value)
-      queue.current = queue.current
-        .then(async () => {
-          merge(await Promise.all(rows.map((m) => readable(me, chat, m))))
-        })
-        .catch(() => fail(true))
+      // An older batch must never overwrite a newer delete or delay a live event.
+      const current = readableRows.filter((m, i) => {
+        if (processed.current.get(m.id) !== fresh[i].text) return false
+        if (m.locked) processed.current.delete(m.id)
+        return true
+      })
+      if (current.length) merge(current)
     },
-    [me, chat, merge],
+    [me, chat, key, merge],
   )
   const [removed, erase] = useState<number[]>([])
   useEffect(() => {
-    if (!removed.length) return
-    const key = me + ':' + chat.id
-    const cached = memory.get(key)
-    if (cached)
-      memory.set(
-        key,
-        cached.map((m) =>
-          removed.includes(m.id) ? { ...m, text: '', sticker: false } : m,
-        ),
-      )
-  }, [removed, me, chat.id])
+    for (const id of removed) {
+      processed.current.set(id, '')
+      memory.remove(key, id)
+    }
+  }, [removed, key])
   function indicate(active: boolean) {
     if (!active && !sent.current) return
     if (active && Date.now() - sent.current < 1600) return
@@ -59,16 +138,18 @@ export function useLiveChat(
     void api('typing', { ...target(chat), remove: !active }).catch(() => {})
   }
   useEffect(() => {
-    void deviceList(me, chat).catch(() => {})
     let stopped = false,
-      connected = false,
       reading = false,
       again = false,
       cursor = 0,
       initial = true
     let timer: ReturnType<typeof setTimeout>
-    const cached = memory.get(me + ':' + chat.id)
-    if (cached?.length) receive(cached)
+    const cached = memory.read(key)
+    if (cached?.rows.length) void receive(cached.rows)
+    if (cached?.cursor !== undefined && Date.now() - cached.checked < 20000) {
+      initial = false
+      cursor = cached.cursor
+    }
     async function refresh() {
       if (stopped) return
       if (reading) {
@@ -78,13 +159,15 @@ export function useLiveChat(
       reading = true
       clearTimeout(timer)
       try {
-        const rows = await api<ChatMessage[]>('updates', {
-          ...target(chat),
-          initial,
-          after: cursor,
-        })
+        const rows = initial
+          ? await page(me, chat)
+          : await api<ChatMessage[]>('updates', {
+              ...target(chat),
+              after: cursor,
+            })
         if (stopped) return
-        receive(rows)
+        if (!initial && rows.length) memory.remember(key, rows, true)
+        await receive(rows)
         if (rows.length) cursor = rows.at(-1)!.id
         if (!initial && rows.length === 50) again = true
         initial = false
@@ -97,56 +180,44 @@ export function useLiveChat(
         if (!stopped) {
           timer = setTimeout(
             refresh,
-            again ? 0 : document.hidden ? 8000 : connected ? 6000 : 620,
+            again
+              ? 0
+              : document.hidden
+                ? 8000
+                : stream.connected && !initial
+                  ? 6000
+                  : 550,
           )
           again = false
         }
       }
     }
-    void refresh()
-    const source =
-      typeof EventSource === 'undefined'
-        ? null
-        : new EventSource(
-            '/api/events?' +
-              new URLSearchParams(target(chat) as Record<string, string>),
-          )
-    if (source) {
-      source.onerror = () => {
-        connected = false
-        void refresh()
-      }
-      source.onmessage = (e) => {
-        if (stopped) return
-        const event = JSON.parse(e.data)
-        if (event.event === 'typing') {
-          if (event.author === me) return
-          clearTimeout(timeout.current)
-          set(event.active ? { name: event.name, id: event.author } : undefined)
-          timeout.current = setTimeout(() => set(undefined), 3500)
-        } else if (event.event === 'delete') erase((old) => [...old, event.id])
-        else if (event.event === 'message') {
-          receive([event.message])
-          set((prev) =>
-            prev?.id === event.message.author.id ? undefined : prev,
-          )
-        } else {
-          connected = true
-          void refresh()
-        }
-      }
+    function listen(event: LiveEvent) {
+      if (event.thread && event.thread !== chat.id) return
+      if (event.event === 'typing') {
+        if (event.author === me) return
+        clearTimeout(timeout.current)
+        set(event.active ? { name: event.name, id: event.author } : undefined)
+        timeout.current = setTimeout(() => set(undefined), 3500)
+      } else if (event.event === 'delete') erase((old) => [...old, event.id])
+      else if (event.event === 'message') {
+        void receive([event.message])
+        set((prev) => (prev?.id === event.message.author.id ? undefined : prev))
+      } else void refresh()
     }
+    stream.listeners.add(listen)
+    void refresh()
     const visible = () => {
       if (!document.hidden) void refresh()
     }
     document.addEventListener('visibilitychange', visible)
     return () => {
       stopped = true
-      source?.close()
+      stream.listeners.delete(listen)
       clearTimeout(timer)
       clearTimeout(timeout.current)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [me, chat, receive])
+  }, [me, chat, key, receive, stream])
   return { typing, indicate, receive, removed, erase, loading, failed }
 }
